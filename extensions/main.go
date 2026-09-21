@@ -38,8 +38,8 @@ import (
 	infrastructurev1beta2 "github.com/k0sproject/k0smotron/v2/api/infrastructure/v1beta2"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	runtimecatalog "sigs.k8s.io/cluster-api/api/runtime/catalog"
 	runtimehooksv1 "sigs.k8s.io/cluster-api/api/runtime/hooks/v1alpha1"
-	runtimecatalog "sigs.k8s.io/cluster-api/exp/runtime/catalog"
 	"sigs.k8s.io/cluster-api/exp/runtime/server"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
