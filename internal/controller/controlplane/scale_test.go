@@ -257,9 +257,8 @@ func TestScaleDownPrefersTheAnnotatedMachine(t *testing.T) {
 	require.NoError(t, cl.Get(context.Background(), client.ObjectKey{Namespace: "default", Name: "oldest"}, gone))
 }
 
-// TestOldestInFullestFailureDomain covers scale down taking the spread into account,
-// since it used to pick by age alone and could empty a domain.
-func TestOldestInFullestFailureDomain(t *testing.T) {
+// TestMachinesInFullestFailureDomain covers scale down taking the spread into account.
+func TestMachinesInFullestFailureDomain(t *testing.T) {
 	machine := func(name, fd string, age time.Duration) *clusterv1.Machine {
 		return &clusterv1.Machine{
 			Name:              name,
@@ -290,13 +289,12 @@ func TestOldestInFullestFailureDomain(t *testing.T) {
 		}
 		candidates := collections.FromMachines(oldestOverall, bOlder, bNewer)
 
-		got := oldestInFullestFailureDomain(context.Background(), scope, candidates)
+		got := machinesInFullestFailureDomain(context.Background(), scope, candidates)
 
-		require.NotNil(t, got)
-		require.Equal(t, "b-0", got.Name, "the oldest of the fullest domain")
+		require.ElementsMatch(t, []string{"b-0", "b-1"}, got.Names(), "only the machines of the fullest domain")
 	})
 
-	t.Run("no failure domains falls back to the oldest", func(t *testing.T) {
+	t.Run("no failure domains falls back to all candidates", func(t *testing.T) {
 		oldest := machine("m-0", "", time.Hour)
 		newest := machine("m-1", "", time.Minute)
 
@@ -306,11 +304,10 @@ func TestOldestInFullestFailureDomain(t *testing.T) {
 			deletedMachines: collections.Machines{},
 		}
 
-		got := oldestInFullestFailureDomain(context.Background(), scope,
+		got := machinesInFullestFailureDomain(context.Background(), scope,
 			collections.FromMachines(oldest, newest))
 
-		require.NotNil(t, got)
-		require.Equal(t, "m-0", got.Name)
+		require.ElementsMatch(t, []string{"m-0", "m-1"}, got.Names())
 	})
 
 	t.Run("no candidates means nothing to delete", func(t *testing.T) {
@@ -320,7 +317,7 @@ func TestOldestInFullestFailureDomain(t *testing.T) {
 			deletedMachines: collections.Machines{},
 		}
 
-		require.Nil(t, oldestInFullestFailureDomain(context.Background(), scope, collections.Machines{}))
+		require.Zero(t, machinesInFullestFailureDomain(context.Background(), scope, collections.Machines{}).Len())
 	})
 }
 
