@@ -27,6 +27,7 @@ linters:
     - nilerr
     - contextcheck
     - staticcheck
+    - ineffassign
   settings:
     forbidigo:
       analyze-types: false
