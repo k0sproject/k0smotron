@@ -19,6 +19,7 @@ linters:
     - govet
     - recvcheck
     - errchkjson
+    - exhaustive
   settings:
     forbidigo:
       analyze-types: false
@@ -42,6 +43,8 @@ linters:
               desc: clientcmd is only allowed in specific files
             - pkg: k8s.io/client-go/tools/clientcmd/api/latest
               desc: clientcmd is only allowed in specific files
+    exhaustive:
+      default-signifies-exhaustive: true
     govet:
       enable-all: true
       disable:
