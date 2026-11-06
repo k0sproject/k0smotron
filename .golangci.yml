@@ -28,6 +28,7 @@ linters:
     - contextcheck
     - staticcheck
     - ineffassign
+    - wastedassign
   settings:
     forbidigo:
       analyze-types: false
