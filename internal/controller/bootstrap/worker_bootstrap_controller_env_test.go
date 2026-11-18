@@ -77,11 +77,9 @@ func TestReconcileReturnErrorWhenWorkerConfigOwnerRefIsMissing(t *testing.T) {
 	require.NoError(t, err)
 
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            "worker-config",
-			Namespace:       ns.Name,
-			OwnerReferences: []metav1.OwnerReference{},
-		},
+		Name:            "worker-config",
+		Namespace:       ns.Name,
+		OwnerReferences: []metav1.OwnerReference{},
 	}
 	require.NoError(t, testEnv.Create(ctx, k0sWorkerConfig))
 
@@ -103,16 +101,14 @@ func TestReconcileReturnErrorWhenWorkerConfigOwnerIsNotFound(t *testing.T) {
 	require.NoError(t, err)
 
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       "non-existing-machine",
-					UID:        "1",
-				},
+		Name:      "worker-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       "non-existing-machine",
+				UID:        "1",
 			},
 		},
 	}
@@ -137,10 +133,8 @@ func TestReconcileReturnErrorWhenClusterIsNotFound(t *testing.T) {
 
 	machineName := fmt.Sprintf("%s-%d", "machine-for-worker", 0)
 	machineForWorkerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      machineName,
-			Namespace: ns.Name,
-		},
+		Name:      machineName,
+		Namespace: ns.Name,
 		Spec: clusterv1.MachineSpec{
 			ClusterName: "non-existing-cluster",
 			Version:     "v1.30.0",
@@ -160,16 +154,14 @@ func TestReconcileReturnErrorWhenClusterIsNotFound(t *testing.T) {
 	}
 	require.NoError(t, testEnv.Create(ctx, machineForWorkerConfig))
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineName,
-					UID:        "1",
-				},
+		Name:      "worker-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineName,
+				UID:        "1",
 			},
 		},
 	}
@@ -201,14 +193,12 @@ func TestReconcilePausedCluster(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machineForWorkerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -230,16 +220,14 @@ func TestReconcilePausedCluster(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, machineForWorkerConfig))
 
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForWorkerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "worker-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForWorkerConfig.Name,
+				UID:        "1",
 			},
 		},
 	}
@@ -270,14 +258,12 @@ func TestReconcilePausedK0sWorkerConfig(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machineForWorkerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -298,16 +284,14 @@ func TestReconcilePausedK0sWorkerConfig(t *testing.T) {
 	}
 	require.NoError(t, testEnv.Create(ctx, machineForWorkerConfig))
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForWorkerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "worker-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForWorkerConfig.Name,
+				UID:        "1",
 			},
 		},
 	}
@@ -342,14 +326,12 @@ func TestReconcileBootstrapDataAlreadyCreated(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machineForWorkerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -371,16 +353,14 @@ func TestReconcileBootstrapDataAlreadyCreated(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, machineForWorkerConfig))
 
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForWorkerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "worker-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForWorkerConfig.Name,
+				UID:        "1",
 			},
 		},
 	}
@@ -446,14 +426,12 @@ func TestReconcileControlPlaneNotReady(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, kcp))
 
 	machineForWorkerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -474,16 +452,14 @@ func TestReconcileControlPlaneNotReady(t *testing.T) {
 	}
 	require.NoError(t, testEnv.Create(ctx, machineForWorkerConfig))
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForWorkerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "worker-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForWorkerConfig.Name,
+				UID:        "1",
 			},
 		},
 	}
@@ -541,14 +517,12 @@ func TestReconcileWorkerConfigVersionFallsBackToMachineVersion(t *testing.T) {
 	require.NoError(t, testEnv.Status().Update(ctx, cluster))
 
 	machineForWorkerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -573,20 +547,16 @@ func TestReconcileWorkerConfigVersionFallsBackToMachineVersion(t *testing.T) {
 	// K0sWorkerConfig deliberately has no Spec.Version set, as is the case when it is
 	// created from a K0sWorkerConfigTemplate referenced by a ClusterClass.
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
-			Kind:       "K0sWorkerConfig",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForWorkerConfig.Name,
-					UID:        "1",
-				},
+		APIVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+		Kind:       "K0sWorkerConfig",
+		Name:       "worker-config",
+		Namespace:  ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForWorkerConfig.Name,
+				UID:        "1",
 			},
 		},
 	}
@@ -643,14 +613,12 @@ func TestReconcileGenerateBootstrapData(t *testing.T) {
 	require.NoError(t, testEnv.Status().Update(ctx, cluster))
 
 	machineForWorkerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-worker", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForWorkerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -672,20 +640,16 @@ func TestReconcileGenerateBootstrapData(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, machineForWorkerConfig))
 
 	k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
-			Kind:       "K0sWorkerConfig",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForWorkerConfig.Name,
-					UID:        "1",
-				},
+		APIVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+		Kind:       "K0sWorkerConfig",
+		Name:       "worker-config",
+		Namespace:  ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForWorkerConfig.Name,
+				UID:        "1",
 			},
 		},
 	}
@@ -761,24 +725,20 @@ func createClusterWithControlPlane(namespace string) (*clusterv1.Cluster, *cpv1b
 	}
 
 	kcp := &cpv1beta2.K0sControlPlane{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: cpv1beta2.GroupVersion.String(),
-			Kind:       "K0sControlPlane",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      kcpName,
-			Namespace: namespace,
-			UID:       "1",
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Cluster",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       kcpName,
-					UID:        "1",
-				},
+		APIVersion: cpv1beta2.GroupVersion.String(),
+		Kind:       "K0sControlPlane",
+		Name:       kcpName,
+		Namespace:  namespace,
+		UID:        "1",
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Cluster",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       kcpName,
+				UID:        "1",
 			},
-			Finalizers: []string{cpv1beta2.K0sControlPlaneFinalizer},
 		},
+		Finalizers: []string{cpv1beta2.K0sControlPlaneFinalizer},
 		Spec: cpv1beta2.K0sControlPlaneSpec{
 			MachineTemplate: &cpv1beta2.K0sControlPlaneMachineTemplate{
 				Spec: cpv1beta2.K0sControlPlaneMachineTemplateSpec{
@@ -877,7 +837,7 @@ func TestWorkerConfigRejectsConflictingUserDataRef(t *testing.T) {
 
 	cfg := func(name string, ref *bootstrapv1.ContentSource) *bootstrapv1.K0sWorkerConfig {
 		return &bootstrapv1.K0sWorkerConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns.Name},
+			Name: name, Namespace: ns.Name,
 			Spec: bootstrapv1.K0sWorkerConfigSpec{
 				Version:     "v1.30.0+k0s.0",
 				Provisioner: bootstrapv1.ProvisionerSpec{CustomUserDataRef: ref},
@@ -915,7 +875,7 @@ func TestReconcileDeletesTheTokenOfBootstrapDataItCouldNotGenerate(t *testing.T)
 	require.NoError(t, testEnv.Status().Update(t.Context(), cluster))
 
 	machine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{Name: "worker", Namespace: ns.Name},
+		Name: "worker", Namespace: ns.Name,
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
 			Version:     "v1.30.0",
@@ -934,19 +894,17 @@ func TestReconcileDeletesTheTokenOfBootstrapDataItCouldNotGenerate(t *testing.T)
 	require.NoError(t, testEnv.Create(t.Context(), machine))
 
 	config := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				Kind:       "Machine",
-				APIVersion: clusterv1.GroupVersion.String(),
-				Name:       machine.Name,
-				UID:        machine.UID,
-			}},
-		},
+		Name:      "worker",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			Kind:       "Machine",
+			APIVersion: clusterv1.GroupVersion.String(),
+			Name:       machine.Name,
+			UID:        machine.UID,
+		}},
 		Spec: bootstrapv1.K0sWorkerConfigSpec{
 			Files: []bootstrapv1.File{{
-				File:        provisioner.File{Path: "/etc/missing"},
+				Path:        "/etc/missing",
 				ContentFrom: &bootstrapv1.ContentSource{SecretRef: &bootstrapv1.ContentSourceRef{Name: "missing", Key: "value"}},
 			}},
 		},
@@ -980,8 +938,8 @@ func TestReconcileDeletesTheTokenOfBootstrapDataItCouldNotGenerate(t *testing.T)
 	require.Equal(t, before, countBootstrapTokens(t))
 
 	require.NoError(t, testEnv.Create(t.Context(), &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "missing", Namespace: ns.Name},
-		Data:       map[string][]byte{"value": []byte("body")},
+		Name: "missing", Namespace: ns.Name,
+		Data: map[string][]byte{"value": []byte("body")},
 	}))
 	require.Eventually(t, func() bool {
 		_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: util.ObjectKey(config)})
@@ -1005,7 +963,7 @@ func TestReconcileRotatesTheTokenOfAJoinedMachinePool(t *testing.T) {
 	require.NoError(t, testEnv.Status().Update(t.Context(), cluster))
 
 	pool := &clusterv1.MachinePool{
-		ObjectMeta: metav1.ObjectMeta{Name: "pool", Namespace: ns.Name},
+		Name: "pool", Namespace: ns.Name,
 		Spec: clusterv1.MachinePoolSpec{
 			ClusterName: cluster.Name,
 			Replicas:    new(int32(1)),
@@ -1029,7 +987,7 @@ func TestReconcileRotatesTheTokenOfAJoinedMachinePool(t *testing.T) {
 	pool.Status.NodeRefs = []corev1.ObjectReference{{Name: "node"}}
 	require.NoError(t, testEnv.Status().Update(t.Context(), pool))
 
-	config := &bootstrapv1.K0sWorkerConfig{ObjectMeta: metav1.ObjectMeta{
+	config := &bootstrapv1.K0sWorkerConfig{
 		Name:      "pool",
 		Namespace: ns.Name,
 		OwnerReferences: []metav1.OwnerReference{{
@@ -1037,13 +995,12 @@ func TestReconcileRotatesTheTokenOfAJoinedMachinePool(t *testing.T) {
 			APIVersion: clusterv1.GroupVersion.String(),
 			Name:       pool.Name,
 			UID:        pool.UID,
-		}},
-	}, Spec: bootstrapv1.K0sWorkerConfigSpec{Files: []bootstrapv1.File{{
-		File:        provisioner.File{Path: "/etc/source"},
-		ContentFrom: &bootstrapv1.ContentSource{SecretRef: &bootstrapv1.ContentSourceRef{Name: "source", Key: "value"}},
-	}}}}
+		}}, Spec: bootstrapv1.K0sWorkerConfigSpec{Files: []bootstrapv1.File{{
+			Path:        "/etc/source",
+			ContentFrom: &bootstrapv1.ContentSource{SecretRef: &bootstrapv1.ContentSourceRef{Name: "source", Key: "value"}},
+		}}}}
 	require.NoError(t, testEnv.Create(t.Context(), config))
-	source := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "source", Namespace: ns.Name}, Data: map[string][]byte{"value": []byte("body")}}
+	source := &corev1.Secret{Name: "source", Namespace: ns.Name, Data: map[string][]byte{"value": []byte("body")}}
 	require.NoError(t, testEnv.Create(t.Context(), source))
 
 	clusterCerts := secret.NewCertificatesForInitialControlPlane(&kubeadmbootstrapv1.ClusterConfiguration{})
@@ -1101,7 +1058,7 @@ func TestReconcileRotatesTheTokenOfAJoinedMachinePool(t *testing.T) {
 	require.NoError(t, testEnv.GetAPIReader().Get(t.Context(), util.ObjectKey(config), stored))
 	require.Equal(t, firstID, stored.Annotations[bootstrapTokenIDAnnotation])
 
-	require.NoError(t, testEnv.Create(t.Context(), &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "source", Namespace: ns.Name}, Data: source.Data}))
+	require.NoError(t, testEnv.Create(t.Context(), &corev1.Secret{Name: "source", Namespace: ns.Name, Data: source.Data}))
 	_, secondData := reconcileUntilTracked(firstID)
 	require.NotEqual(t, firstData, secondData)
 }
@@ -1114,7 +1071,7 @@ func TestReconcileRevokesTheTokenOfAJoinedMachine(t *testing.T) {
 	require.NoError(t, testEnv.Create(t.Context(), cluster))
 
 	machine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{Name: "joined", Namespace: ns.Name},
+		Name: "joined", Namespace: ns.Name,
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
 			Version:     "v1.30.0",
@@ -1136,15 +1093,15 @@ func TestReconcileRevokesTheTokenOfAJoinedMachine(t *testing.T) {
 
 	const tokenID = "joined"
 	require.NoError(t, testEnv.Create(t.Context(), &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "bootstrap-token-" + tokenID, Namespace: metav1.NamespaceSystem},
-		Type:       corev1.SecretTypeBootstrapToken,
+		Name: "bootstrap-token-" + tokenID, Namespace: metav1.NamespaceSystem,
+		Type: corev1.SecretTypeBootstrapToken,
 		StringData: map[string]string{
 			bootstrapapi.BootstrapTokenIDKey:         tokenID,
 			bootstrapapi.BootstrapTokenExpirationKey: tokenExpiration(DefaultTokenTTL),
 		},
 	}))
 
-	config := &bootstrapv1.K0sWorkerConfig{ObjectMeta: metav1.ObjectMeta{
+	config := &bootstrapv1.K0sWorkerConfig{
 		Name:        "joined",
 		Namespace:   ns.Name,
 		Annotations: map[string]string{bootstrapTokenIDAnnotation: tokenID},
@@ -1153,8 +1110,7 @@ func TestReconcileRevokesTheTokenOfAJoinedMachine(t *testing.T) {
 			APIVersion: clusterv1.GroupVersion.String(),
 			Name:       machine.Name,
 			UID:        machine.UID,
-		}},
-	}}
+		}}}
 	require.NoError(t, testEnv.Create(t.Context(), config))
 	config.Status.Initialization.DataSecretCreated = new(true)
 	require.NoError(t, testEnv.Status().Update(t.Context(), config))
@@ -1198,7 +1154,7 @@ func TestReconcileRendersAdditionalIgnitionConfigFromASecret(t *testing.T) {
 	require.NoError(t, testEnv.Status().Update(t.Context(), cluster))
 
 	machine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{Name: "worker", Namespace: ns.Name},
+		Name: "worker", Namespace: ns.Name,
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
 			Version:     "v1.30.0",
@@ -1217,7 +1173,7 @@ func TestReconcileRendersAdditionalIgnitionConfigFromASecret(t *testing.T) {
 	require.NoError(t, testEnv.Create(t.Context(), machine))
 
 	butane := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "butane", Namespace: ns.Name},
+		Name: "butane", Namespace: ns.Name,
 		Data: map[string][]byte{"config": []byte(
 			"variant: fcos\nversion: 1.0.0\nstorage:\n  files:\n  - path: /etc/from-a-secret.conf\n    contents:\n      inline: resolved\n")},
 	}
@@ -1228,16 +1184,14 @@ func TestReconcileRendersAdditionalIgnitionConfigFromASecret(t *testing.T) {
 		AdditionalConfigFrom: &bootstrapv1.ContentSource{SecretRef: &bootstrapv1.ContentSourceRef{Name: "butane", Key: "config"}},
 	}
 	config := &bootstrapv1.K0sWorkerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "worker",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				Kind:       "Machine",
-				APIVersion: clusterv1.GroupVersion.String(),
-				Name:       machine.Name,
-				UID:        machine.UID,
-			}},
-		},
+		Name:      "worker",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			Kind:       "Machine",
+			APIVersion: clusterv1.GroupVersion.String(),
+			Name:       machine.Name,
+			UID:        machine.UID,
+		}},
 		Spec: bootstrapv1.K0sWorkerConfigSpec{Provisioner: bootstrapv1.ProvisionerSpec{Type: provisioner.IgnitionProvisioningFormat, Ignition: ignition}},
 	}
 

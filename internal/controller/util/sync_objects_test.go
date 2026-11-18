@@ -24,7 +24,6 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -37,37 +36,37 @@ func TestSyncReferencedObjects(t *testing.T) {
 
 	secret := func(name string, data string) *corev1.Secret {
 		return &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"},
-			Data:       map[string][]byte{"key": []byte(data)},
+			Name: name, Namespace: "ns",
+			Data: map[string][]byte{"key": []byte(data)},
 		}
 	}
 	secretMount := func(name string, optional bool) km.Mount {
 		return km.Mount{
-			Path:         "/mnt/" + name,
-			VolumeSource: corev1.VolumeSource{Secret: &corev1.SecretVolumeSource{SecretName: name, Optional: &optional}},
+			Path:   "/mnt/" + name,
+			Secret: &corev1.SecretVolumeSource{SecretName: name, Optional: &optional},
 		}
 	}
 	newKmc := func(mounts []km.Mount, kineSecret string) *km.Cluster {
-		kmc := &km.Cluster{ObjectMeta: metav1.ObjectMeta{Name: "kmc", Namespace: "ns"}}
+		kmc := &km.Cluster{Name: "kmc", Namespace: "ns"}
 		kmc.Spec.RemoteHostCluster = &km.RemoteHostClusterSpec{SyncReferencedObjects: true}
 		kmc.Spec.Mounts = mounts
 		kmc.Spec.Storage.Kine.DataSourceSecretName = kineSecret
 		return kmc
 	}
 
-	owner := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "kmc-root-owner", Namespace: "ns", UID: "owner-uid"}}
+	owner := &corev1.ConfigMap{Name: "kmc-root-owner", Namespace: "ns", UID: "owner-uid"}
 
 	configMap := func(name string, data string) *corev1.ConfigMap {
 		return &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns"},
+			Name: name, Namespace: "ns",
 			Data:       map[string]string{"key": data},
 			BinaryData: map[string][]byte{"bin": []byte(data)},
 		}
 	}
 	configMapMount := func(name string, optional bool) km.Mount {
 		return km.Mount{
-			Path:         "/mnt/" + name,
-			VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: name}, Optional: &optional}},
+			Path:      "/mnt/" + name,
+			ConfigMap: &corev1.ConfigMapVolumeSource{Name: name, Optional: &optional},
 		}
 	}
 
@@ -97,8 +96,8 @@ func TestSyncReferencedObjects(t *testing.T) {
 		dst := fake.NewClientBuilder().WithScheme(scheme).Build()
 		kmc := newKmc([]km.Mount{configMapMount("mounted", false)}, "")
 		kmc.Spec.Manifests = []corev1.Volume{
-			{Name: "manifest", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: "manifest"}}}},
-			{Name: "manifest-secret", VolumeSource: corev1.VolumeSource{Secret: &corev1.SecretVolumeSource{SecretName: "manifest-secret"}}},
+			{Name: "manifest", ConfigMap: &corev1.ConfigMapVolumeSource{Name: "manifest"}},
+			{Name: "manifest-secret", Secret: &corev1.SecretVolumeSource{SecretName: "manifest-secret"}},
 		}
 
 		require.NoError(t, SyncReferencedObjects(context.Background(), src, dst, kmc, owner))
@@ -159,7 +158,7 @@ func TestSyncReferencedObjects(t *testing.T) {
 		// Simulate what reconcileEndpointConfigMap does: add the endpoint CM to Manifests.
 		endpointCMName := kmc.GetEndpointConfigMapName()
 		kmc.Spec.Manifests = []corev1.Volume{
-			{Name: endpointCMName, VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: endpointCMName}}}},
+			{Name: endpointCMName, ConfigMap: &corev1.ConfigMapVolumeSource{Name: endpointCMName}},
 		}
 
 		_, configMaps := referencedNames(kmc)
@@ -172,7 +171,7 @@ func TestSyncReferencedObjects(t *testing.T) {
 		dst := fake.NewClientBuilder().WithScheme(scheme).Build()
 		kmc := newKmc([]km.Mount{
 			secretMount("mounted", false),
-			{Path: "/cm", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{}}},
+			{Path: "/cm", ConfigMap: &corev1.ConfigMapVolumeSource{}},
 		}, "kine")
 
 		require.NoError(t, SyncReferencedObjects(context.Background(), src, dst, kmc, owner))

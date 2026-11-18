@@ -73,16 +73,14 @@ func TestReconcileReturnErrorWhenControllerConfigOwnerIsNotFound(t *testing.T) {
 	require.NoError(t, err)
 
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "controller-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       "non-existing-machine",
-					UID:        "1",
-				},
+		Name:      "controller-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       "non-existing-machine",
+				UID:        "1",
 			},
 		},
 	}
@@ -106,11 +104,9 @@ func TestReconcileReturnErrorWhenControllerConfigOwnerRefIsMissing(t *testing.T)
 	require.NoError(t, err)
 
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            "controller-config",
-			Namespace:       ns.Name,
-			OwnerReferences: []metav1.OwnerReference{},
-		},
+		Name:            "controller-config",
+		Namespace:       ns.Name,
+		OwnerReferences: []metav1.OwnerReference{},
 	}
 	require.NoError(t, testEnv.Create(ctx, k0sControllerConfig))
 
@@ -133,10 +129,8 @@ func TestReconcileReturnErrorWhenClusterControllerConfigBelongsIsNotFound(t *tes
 
 	machineName := fmt.Sprintf("%s-%d", "machine-for-controller", 0)
 	machineForControllerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      machineName,
-			Namespace: ns.Name,
-		},
+		Name:      machineName,
+		Namespace: ns.Name,
 		Spec: clusterv1.MachineSpec{
 			ClusterName: "non-existing-cluster",
 			Version:     "v1.30.0",
@@ -156,16 +150,14 @@ func TestReconcileReturnErrorWhenClusterControllerConfigBelongsIsNotFound(t *tes
 	}
 	require.NoError(t, testEnv.Create(ctx, machineForControllerConfig))
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "controller-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineName,
-					UID:        "1",
-				},
+		Name:      "controller-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineName,
+				UID:        "1",
 			},
 		},
 		Spec: bootstrapv1.K0sControllerConfigSpec{
@@ -200,14 +192,12 @@ func TestReconcileControllerConfigPausedCluster(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machineForControllerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-controlelr", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-controlelr", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -229,16 +219,14 @@ func TestReconcileControllerConfigPausedCluster(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, machineForControllerConfig))
 
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "controller-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForControllerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "controller-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForControllerConfig.Name,
+				UID:        "1",
 			},
 		},
 		Spec: bootstrapv1.K0sControllerConfigSpec{
@@ -272,14 +260,12 @@ func TestReconcilePausedK0sControllerConfig(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machineForControllerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-controller", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-controller", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -300,16 +286,14 @@ func TestReconcilePausedK0sControllerConfig(t *testing.T) {
 	}
 	require.NoError(t, testEnv.Create(ctx, machineForControllerConfig))
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "controller-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForControllerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "controller-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForControllerConfig.Name,
+				UID:        "1",
 			},
 		},
 		Spec: bootstrapv1.K0sControllerConfigSpec{
@@ -347,14 +331,12 @@ func TestReconcileControllerBootstrapDataAlreadyCreated(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machineForControllerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-controller", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-controller", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -376,16 +358,14 @@ func TestReconcileControllerBootstrapDataAlreadyCreated(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, machineForControllerConfig))
 
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "controller-config",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForControllerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "controller-config",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForControllerConfig.Name,
+				UID:        "1",
 			},
 		},
 		Spec: bootstrapv1.K0sControllerConfigSpec{
@@ -461,14 +441,12 @@ func TestReconcileControllerConfigControlPlaneIsZero(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machineForControllerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", "machine-for-controller", 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
-			},
+		Name:      fmt.Sprintf("%s-%d", "machine-for-controller", 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -489,21 +467,19 @@ func TestReconcileControllerConfigControlPlaneIsZero(t *testing.T) {
 	}
 	require.NoError(t, testEnv.Create(ctx, machineForControllerConfig))
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "controller-config",
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
-			},
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForControllerConfig.Name,
-					UID:        "1",
-				},
+		Name:      "controller-config",
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
+		},
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForControllerConfig.Name,
+				UID:        "1",
 			},
 		},
 		Spec: bootstrapv1.K0sControllerConfigSpec{
@@ -545,14 +521,12 @@ func TestReconcileControllerConfigGenerateBootstrapData(t *testing.T) {
 	require.NoError(t, testEnv.Status().Update(ctx, cluster))
 
 	machineForControllerConfig := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-controller",
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
-			},
+		Name:      "test-controller",
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: "machineForControllerConfig",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -574,20 +548,16 @@ func TestReconcileControllerConfigGenerateBootstrapData(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, machineForControllerConfig))
 
 	k0sControllerConfig := &bootstrapv1.K0sControllerConfig{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
-			Kind:       "K0sControllerConfig",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-controller",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Machine",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       machineForControllerConfig.Name,
-					UID:        "1",
-				},
+		APIVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+		Kind:       "K0sControllerConfig",
+		Name:       "test-controller",
+		Namespace:  ns.Name,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Machine",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       machineForControllerConfig.Name,
+				UID:        "1",
 			},
 		},
 		Spec: bootstrapv1.K0sControllerConfigSpec{
@@ -606,20 +576,16 @@ func TestReconcileControllerConfigGenerateBootstrapData(t *testing.T) {
 	}
 
 	kcp := &cpv1beta2.K0sControlPlane{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "my-kcp",
-			UID:  "1",
-		},
+		Name: "my-kcp",
+		UID:  "1",
 	}
 	kubeconfigSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-			Namespace: cluster.Namespace,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel: cluster.Name,
-			},
-			OwnerReferences: []metav1.OwnerReference{},
+		Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+		Namespace: cluster.Namespace,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel: cluster.Name,
 		},
+		OwnerReferences: []metav1.OwnerReference{},
 		Data: map[string][]byte{
 			secret.KubeconfigDataName: {},
 		},
@@ -667,11 +633,9 @@ func TestGenControlPlaneJoinFilesLeavesNoTokenWhenTheJoinHostIsUnknown(t *testin
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	kcp := &cpv1beta2.K0sControlPlane{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: cpv1beta2.GroupVersion.String(),
-			Kind:       "K0sControlPlane",
-		},
-		ObjectMeta: metav1.ObjectMeta{Name: kcpName, Namespace: ns.Name, UID: "1"},
+		APIVersion: cpv1beta2.GroupVersion.String(),
+		Kind:       "K0sControlPlane",
+		Name:       kcpName, Namespace: ns.Name, UID: "1",
 		Spec: cpv1beta2.K0sControlPlaneSpec{
 			MachineTemplate: &cpv1beta2.K0sControlPlaneMachineTemplate{
 				Spec: cpv1beta2.K0sControlPlaneMachineTemplateSpec{
@@ -691,11 +655,9 @@ func TestGenControlPlaneJoinFilesLeavesNoTokenWhenTheJoinHostIsUnknown(t *testin
 	// The workload cluster is this same test env, so the token secret would really be
 	// created and is really observable.
 	kubeconfigSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-			Namespace: cluster.Namespace,
-			Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
-		},
+		Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+		Namespace: cluster.Namespace,
+		Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
 		Data: map[string][]byte{
 			secret.KubeconfigDataName: kubeconfig.FromEnvTestConfig(testEnv.Config, cluster),
 		},
@@ -723,7 +685,7 @@ func TestGenControlPlaneJoinFilesLeavesNoTokenWhenTheJoinHostIsUnknown(t *testin
 	scope := &ControllerScope{
 		Cluster: cluster,
 		Config: &bootstrapv2.K0sControllerConfig{
-			ObjectMeta: metav1.ObjectMeta{Name: "joining-controller", Namespace: ns.Name},
+			Name: "joining-controller", Namespace: ns.Name,
 			Spec: bootstrapv2.K0sControllerConfigSpec{
 				Version: "v1.30.0+k0s.0",
 				K0sConfigSpec: &bootstrapv2.K0sConfigSpec{
@@ -782,7 +744,7 @@ func TestGetK0sTokenLeavesNoTokenWhenTheClusterCAIsMissing(t *testing.T) {
 		secretCachingClient: secretCachingClient,
 		Config: &k0sWorkerConfig{
 			K0sWorkerConfig: &bootstrapv2.K0sWorkerConfig{
-				ObjectMeta: metav1.ObjectMeta{Name: "joining-worker", Namespace: ns.Name},
+				Name: "joining-worker", Namespace: ns.Name,
 			},
 		},
 	}
@@ -804,15 +766,13 @@ func TestReconcileDeletesTheJoinTokenOfBootstrapDataItCouldNotGenerate(t *testin
 	cluster.Spec.ControlPlaneEndpoint = clusterv1.APIEndpoint{Host: "127.0.0.1", Port: 6443}
 	require.NoError(t, testEnv.Create(t.Context(), cluster))
 
-	kcp := &cpv1beta2.K0sControlPlane{ObjectMeta: metav1.ObjectMeta{Name: "kcp", UID: "1"}}
+	kcp := &cpv1beta2.K0sControlPlane{Name: "kcp", UID: "1"}
 
 	kubeconfigSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-			Namespace: cluster.Namespace,
-			Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
-		},
-		Data: map[string][]byte{secret.KubeconfigDataName: kubeconfig.FromEnvTestConfig(testEnv.Config, cluster)},
+		Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+		Namespace: cluster.Namespace,
+		Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
+		Data:      map[string][]byte{secret.KubeconfigDataName: kubeconfig.FromEnvTestConfig(testEnv.Config, cluster)},
 	}
 	require.NoError(t, testEnv.Create(t.Context(), kubeconfigSecret))
 
@@ -826,13 +786,11 @@ func TestReconcileDeletesTheJoinTokenOfBootstrapDataItCouldNotGenerate(t *testin
 
 	newMachine := func(name string) *clusterv1.Machine {
 		m := &clusterv1.Machine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					clusterv1.ClusterNameLabel:         cluster.Name,
-					clusterv1.MachineControlPlaneLabel: "true",
-				},
+			Name:      name,
+			Namespace: ns.Name,
+			Labels: map[string]string{
+				clusterv1.ClusterNameLabel:         cluster.Name,
+				clusterv1.MachineControlPlaneLabel: "true",
 			},
 			Spec: clusterv1.MachineSpec{
 				ClusterName: cluster.Name,
@@ -858,21 +816,19 @@ func TestReconcileDeletesTheJoinTokenOfBootstrapDataItCouldNotGenerate(t *testin
 	joining := newMachine("controller-1")
 
 	config := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      joining.Name,
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				Kind:       "Machine",
-				APIVersion: clusterv1.GroupVersion.String(),
-				Name:       joining.Name,
-				UID:        joining.UID,
-			}},
-		},
+		Name:      joining.Name,
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			Kind:       "Machine",
+			APIVersion: clusterv1.GroupVersion.String(),
+			Name:       joining.Name,
+			UID:        joining.UID,
+		}},
 		Spec: bootstrapv2.K0sControllerConfigSpec{
 			Version: "v1.30.0+k0s.0",
 			K0sConfigSpec: &bootstrapv2.K0sConfigSpec{
 				Files: []bootstrapv2.File{{
-					File:        provisioner.File{Path: "/etc/missing"},
+					Path:        "/etc/missing",
 					ContentFrom: &bootstrapv2.ContentSource{SecretRef: &bootstrapv2.ContentSourceRef{Name: "missing", Key: "value"}},
 				}},
 			},
@@ -898,8 +854,8 @@ func TestReconcileDeletesTheJoinTokenOfBootstrapDataItCouldNotGenerate(t *testin
 	require.Equal(t, before, countBootstrapTokens(t))
 
 	require.NoError(t, testEnv.Create(t.Context(), &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "missing", Namespace: ns.Name},
-		Data:       map[string][]byte{"value": []byte("body")},
+		Name: "missing", Namespace: ns.Name,
+		Data: map[string][]byte{"value": []byte("body")},
 	}))
 	require.Eventually(t, func() bool {
 		_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: util.ObjectKey(config)})
@@ -933,13 +889,11 @@ func TestReconcileInitializesAnInitializedClusterOnlyOnExternalStorage(t *testin
 			require.NoError(t, testEnv.Status().Update(t.Context(), cluster))
 
 			machine := &clusterv1.Machine{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "replacement",
-					Namespace: ns.Name,
-					Labels: map[string]string{
-						clusterv1.ClusterNameLabel:         cluster.Name,
-						clusterv1.MachineControlPlaneLabel: "true",
-					},
+				Name:      "replacement",
+				Namespace: ns.Name,
+				Labels: map[string]string{
+					clusterv1.ClusterNameLabel:         cluster.Name,
+					clusterv1.MachineControlPlaneLabel: "true",
 				},
 				Spec: clusterv1.MachineSpec{
 					ClusterName: cluster.Name,
@@ -959,16 +913,14 @@ func TestReconcileInitializesAnInitializedClusterOnlyOnExternalStorage(t *testin
 			require.NoError(t, testEnv.Create(t.Context(), machine))
 
 			config := &bootstrapv2.K0sControllerConfig{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      machine.Name,
-					Namespace: ns.Name,
-					OwnerReferences: []metav1.OwnerReference{{
-						Kind:       "Machine",
-						APIVersion: clusterv1.GroupVersion.String(),
-						Name:       machine.Name,
-						UID:        machine.UID,
-					}},
-				},
+				Name:      machine.Name,
+				Namespace: ns.Name,
+				OwnerReferences: []metav1.OwnerReference{{
+					Kind:       "Machine",
+					APIVersion: clusterv1.GroupVersion.String(),
+					Name:       machine.Name,
+					UID:        machine.UID,
+				}},
 				Spec: bootstrapv2.K0sControllerConfigSpec{
 					Version:       machine.Spec.Version,
 					K0sConfigSpec: &bootstrapv2.K0sConfigSpec{K0s: &unstructured.Unstructured{Object: map[string]any{"apiVersion": "k0s.k0sproject.io/v1beta1", "kind": "ClusterConfig", "spec": map[string]any{"storage": tc.storage}}}},
@@ -976,14 +928,12 @@ func TestReconcileInitializesAnInitializedClusterOnlyOnExternalStorage(t *testin
 			}
 			require.NoError(t, testEnv.Create(t.Context(), config))
 
-			kcp := &cpv1beta2.K0sControlPlane{ObjectMeta: metav1.ObjectMeta{Name: "kcp", UID: "1"}}
+			kcp := &cpv1beta2.K0sControlPlane{Name: "kcp", UID: "1"}
 			kubeconfigSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-					Namespace: cluster.Namespace,
-					Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
-				},
-				Data: map[string][]byte{secret.KubeconfigDataName: kubeconfig.FromEnvTestConfig(testEnv.Config, cluster)},
+				Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+				Namespace: cluster.Namespace,
+				Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
+				Data:      map[string][]byte{secret.KubeconfigDataName: kubeconfig.FromEnvTestConfig(testEnv.Config, cluster)},
 			}
 			require.NoError(t, testEnv.Create(t.Context(), kubeconfigSecret))
 			clusterCerts := secret.NewCertificatesForInitialControlPlane(&kubeadmbootstrapv1.ClusterConfiguration{})
@@ -1028,13 +978,11 @@ func TestReconcileControllerRendersAdditionalIgnitionConfigFromASecret(t *testin
 	require.NoError(t, testEnv.Status().Update(t.Context(), cluster))
 
 	machine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "controller",
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:         cluster.Name,
-				clusterv1.MachineControlPlaneLabel: "true",
-			},
+		Name:      "controller",
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:         cluster.Name,
+			clusterv1.MachineControlPlaneLabel: "true",
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -1054,22 +1002,20 @@ func TestReconcileControllerRendersAdditionalIgnitionConfigFromASecret(t *testin
 	require.NoError(t, testEnv.Create(t.Context(), machine))
 
 	butane := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "butane", Namespace: ns.Name},
+		Name: "butane", Namespace: ns.Name,
 		Data: map[string][]byte{"config": []byte(
 			"variant: fcos\nversion: 1.0.0\nstorage:\n  files:\n  - path: /etc/from-a-secret.conf\n    contents:\n      inline: resolved\n")},
 	}
 
 	config := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      machine.Name,
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				Kind:       "Machine",
-				APIVersion: clusterv1.GroupVersion.String(),
-				Name:       machine.Name,
-				UID:        machine.UID,
-			}},
-		},
+		Name:      machine.Name,
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			Kind:       "Machine",
+			APIVersion: clusterv1.GroupVersion.String(),
+			Name:       machine.Name,
+			UID:        machine.UID,
+		}},
 		Spec: bootstrapv2.K0sControllerConfigSpec{
 			Version: machine.Spec.Version,
 			K0sConfigSpec: &bootstrapv2.K0sConfigSpec{Provisioner: bootstrapv2.ProvisionerSpec{
@@ -1084,14 +1030,12 @@ func TestReconcileControllerRendersAdditionalIgnitionConfigFromASecret(t *testin
 	}
 	require.NoError(t, testEnv.Create(t.Context(), config))
 
-	kcp := &cpv1beta2.K0sControlPlane{ObjectMeta: metav1.ObjectMeta{Name: "kcp", UID: "1"}}
+	kcp := &cpv1beta2.K0sControlPlane{Name: "kcp", UID: "1"}
 	kubeconfigSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-			Namespace: cluster.Namespace,
-			Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
-		},
-		Data: map[string][]byte{secret.KubeconfigDataName: {}},
+		Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+		Namespace: cluster.Namespace,
+		Labels:    map[string]string{clusterv1.ClusterNameLabel: cluster.Name},
+		Data:      map[string][]byte{secret.KubeconfigDataName: {}},
 	}
 	require.NoError(t, testEnv.Create(t.Context(), kubeconfigSecret))
 	clusterCerts := secret.NewCertificatesForInitialControlPlane(&kubeadmbootstrapv1.ClusterConfiguration{})

@@ -123,10 +123,8 @@ func controlplaneRemediationSpec(t *testing.T) {
 	require.Len(t, newMachines, 1)
 	firstMachineName := newMachines[0]
 	firstMachine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      firstMachineName,
-			Namespace: namespace.Name,
-		},
+		Name:      firstMachineName,
+		Namespace: namespace.Name,
 	}
 
 	require.NoError(t, bootstrapClusterProxy.GetClient().Get(ctx, client.ObjectKeyFromObject(firstMachine), firstMachine))
@@ -156,10 +154,8 @@ func controlplaneRemediationSpec(t *testing.T) {
 	require.Len(t, newMachines, 1)
 	firstMachineReplacementName := newMachines[0]
 	firstMachineReplacement := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      firstMachineReplacementName,
-			Namespace: namespace.Name,
-		},
+		Name:      firstMachineReplacementName,
+		Namespace: namespace.Name,
 	}
 	require.NoError(t, bootstrapClusterProxy.GetClient().Get(ctx, client.ObjectKeyFromObject(firstMachineReplacement), firstMachineReplacement), "Failed to get machine %d", firstMachineReplacementName)
 	require.False(t, firstMachineReplacement.Status.NodeRef.IsDefined())
@@ -202,10 +198,8 @@ func controlplaneRemediationSpec(t *testing.T) {
 	require.Len(t, newMachines, 1)
 	secondMachineName := newMachines[0]
 	secondMachine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secondMachineName,
-			Namespace: namespace.Name,
-		},
+		Name:      secondMachineName,
+		Namespace: namespace.Name,
 	}
 	require.NoError(t, bootstrapClusterProxy.GetClient().Get(ctx, client.ObjectKeyFromObject(secondMachine), secondMachine), "Failed to get machine %d", secondMachineName)
 	require.False(t, secondMachine.Status.NodeRef.IsDefined())
@@ -235,10 +229,8 @@ func controlplaneRemediationSpec(t *testing.T) {
 	require.Len(t, newMachines, 1)
 	secondMachineReplacementName := newMachines[0]
 	secondMachineReplacement := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secondMachineReplacementName,
-			Namespace: namespace.Name,
-		},
+		Name:      secondMachineReplacementName,
+		Namespace: namespace.Name,
 	}
 	require.NoError(t, bootstrapClusterProxy.GetClient().Get(ctx, client.ObjectKeyFromObject(secondMachineReplacement), secondMachineReplacement), "Failed to get machine %d", secondMachineReplacementName)
 	require.False(t, secondMachineReplacement.Status.NodeRef.IsDefined())
@@ -281,10 +273,8 @@ func controlplaneRemediationSpec(t *testing.T) {
 	require.Len(t, newMachines, 1)
 	thirdMachineName := newMachines[0]
 	thirdMachine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      thirdMachineName,
-			Namespace: namespace.Name,
-		},
+		Name:      thirdMachineName,
+		Namespace: namespace.Name,
 	}
 	require.NoError(t, bootstrapClusterProxy.GetClient().Get(ctx, client.ObjectKeyFromObject(thirdMachine), thirdMachine), "Failed to get machine %d", thirdMachineName)
 	require.False(t, thirdMachine.Status.NodeRef.IsDefined())
@@ -342,10 +332,8 @@ func controlplaneRemediationSpec(t *testing.T) {
 	require.Len(t, newMachines, 1)
 	thirdMachineReplacementName := newMachines[0]
 	thirdMachineReplacement := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      thirdMachineReplacementName,
-			Namespace: namespace.Name,
-		},
+		Name:      thirdMachineReplacementName,
+		Namespace: namespace.Name,
 	}
 	require.NoError(t, bootstrapClusterProxy.GetClient().Get(ctx, client.ObjectKeyFromObject(thirdMachineReplacement), thirdMachineReplacement), "Failed to get machine %d", thirdMachineReplacement)
 	require.False(t, thirdMachineReplacement.Status.NodeRef.IsDefined())
@@ -377,10 +365,8 @@ func getServerAddr(ctx context.Context, clusterProxy capiframework.ClusterProxy)
 	// workload cluster. Instead we retrieve the server name from the cluster-info ConfigMap in the bootstrap
 	// cluster (e.g. "https://test-z45p9k-control-plane:6443")
 	clusterInfoCM := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "cluster-info",
-			Namespace: metav1.NamespacePublic,
-		},
+		Name:      "cluster-info",
+		Namespace: metav1.NamespacePublic,
 	}
 
 	err := clusterProxy.GetClient().Get(ctx, client.ObjectKeyFromObject(clusterInfoCM), clusterInfoCM)
@@ -405,10 +391,8 @@ func getServerAddr(ctx context.Context, clusterProxy capiframework.ClusterProxy)
 // to control machines bootstrap during the remediation tests.
 func getAuthenticationToken(ctx context.Context, managementClusterProxy framework.ClusterProxy, namespace string) (string, error) {
 	sa := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "mhc-test",
-			Namespace: namespace,
-		},
+		Name:      "mhc-test",
+		Namespace: namespace,
 	}
 	err := managementClusterProxy.GetClient().Create(ctx, sa)
 	if err != nil {
@@ -416,10 +400,8 @@ func getAuthenticationToken(ctx context.Context, managementClusterProxy framewor
 	}
 
 	role := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "mhc-test",
-			Namespace: namespace,
-		},
+		Name:      "mhc-test",
+		Namespace: namespace,
 		Rules: []rbacv1.PolicyRule{
 			{
 				Verbs:         []string{"get", "list", "patch"},
@@ -435,10 +417,8 @@ func getAuthenticationToken(ctx context.Context, managementClusterProxy framewor
 	}
 
 	roleBinding := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "mhc-test",
-			Namespace: namespace,
-		},
+		Name:      "mhc-test",
+		Namespace: namespace,
 		Subjects: []rbacv1.Subject{
 			{
 				Kind:      "ServiceAccount",
@@ -473,10 +453,8 @@ func getAuthenticationToken(ctx context.Context, managementClusterProxy framewor
 
 func createConfigMapForMachinesBootstrapSignal(ctx context.Context, writer client.Writer, namespace string) error {
 	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      configMapName,
-			Namespace: namespace,
-		},
+		Name:      configMapName,
+		Namespace: namespace,
 		Data: map[string]string{
 			configMapDataKey: "hold",
 		},
@@ -495,10 +473,8 @@ type sendSignalToBootstrappingMachineInput struct {
 func sendSignalToBootstrappingMachine(ctx context.Context, t *testing.T, input sendSignalToBootstrappingMachineInput) {
 	fmt.Printf("Sending bootstrap signal %s to Machine %s\n", input.Signal, input.Machine)
 	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      configMapName,
-			Namespace: input.Namespace,
-		},
+		Name:      configMapName,
+		Namespace: input.Namespace,
 	}
 	require.NoError(t, input.Client.Get(ctx, client.ObjectKeyFromObject(cm), cm), "failed to get mhc-test config map")
 
@@ -514,10 +490,8 @@ func sendSignalToBootstrappingMachine(ctx context.Context, t *testing.T, input s
 	}, time.Minute, 10*time.Second, "Failed to get ack signal from machine %s", input.Machine)
 
 	machine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      input.Machine,
-			Namespace: input.Namespace,
-		},
+		Name:      input.Machine,
+		Namespace: input.Namespace,
 	}
 	require.NoError(t, input.Client.Get(ctx, client.ObjectKeyFromObject(machine), machine))
 
