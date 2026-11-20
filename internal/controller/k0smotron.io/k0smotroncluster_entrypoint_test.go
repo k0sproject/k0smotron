@@ -198,7 +198,7 @@ func TestK0sVersionAtLeast(t *testing.T) {
 		version string
 		want    bool
 	}{
-		{"empty", "", false},
+		{"empty uses default version", "", true},
 		{"invalid", "not-a-version", false},
 		{"older", "v1.36.2+k0s.0", false},
 		{"older with dash suffix", "v1.36.2-k0s.0", false},

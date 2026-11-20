@@ -66,6 +66,7 @@ import (
 	"github.com/k0sproject/k0smotron/v2/internal/controller/controlplane"
 	"github.com/k0sproject/k0smotron/v2/internal/controller/infrastructure"
 	controller "github.com/k0sproject/k0smotron/v2/internal/controller/k0smotron.io"
+	kcontrollerutil "github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	"github.com/k0sproject/k0smotron/v2/internal/featuregate"
 	//+kubebuilder:scaffold:imports
 )
@@ -81,6 +82,9 @@ var (
 	featureGates   string
 	tokenTTL       time.Duration
 	managerOptions = flags.ManagerOptions{}
+
+	// k0sStableVersionURL is where the default k0s version for k0smotron Clusters is resolved from.
+	k0sStableVersionURL string
 )
 
 const (
@@ -145,6 +149,8 @@ func main() {
 	pflag.CommandLine.StringVar(&watchFilter, "watch-filter", "", "Label value used to filter reconciled objects via label "+clusterv1.WatchLabel+"=<value>. Enables running multiple provider instances in the same cluster.")
 	pflag.CommandLine.DurationVar(&tokenTTL, "bootstrap-token-ttl", bootstrap.DefaultTokenTTL,
 		"The amount of time the bootstrap token will be valid. The token is refreshed until the machine joins the cluster, and deleted once it has joined.")
+	pflag.CommandLine.StringVar(&k0sStableVersionURL, "k0s-stable-version-url", kcontrollerutil.DefaultK0sStableVersionURL,
+		"URL to resolve the default k0s version of k0smotron Clusters from, when spec.version is not set. Falls back to "+k0smotronv1beta2.DefaultK0SVersion+" if it can't be fetched. Set it empty to always use the fallback (e.g. air-gapped environments).")
 	pflag.CommandLine.StringVar(&namespace, "namespace", "", "Namespace that the controller watches to reconcile cluster-api objects. If unspecified, all namespaces are watched.")
 	opts := zap.Options{
 		Development: true,
@@ -375,7 +381,13 @@ func setStandaloneControllersOrDie(mgr manager.Manager, clientSet *kubernetes.Cl
 		os.Exit(1)
 	}
 
-	if err := k0smotronv1beta2.SetupK0smotronClusterWebhookWithManager(mgr); err != nil {
+	stableVersion := &kcontrollerutil.K0sStableVersionResolver{
+		URL:      k0sStableVersionURL,
+		Fallback: k0smotronv1beta2.DefaultK0SVersion,
+	}
+	if err := k0smotronv1beta2.SetupK0smotronClusterWebhookWithManager(mgr, &k0smotronv1beta2.ClusterDefaulter{
+		DefaultVersion: stableVersion.Resolve,
+	}); err != nil {
 		setupLog.Error(err, "unable to create webhook", "webhook", "k0smotron.Cluster")
 		os.Exit(1)
 	}

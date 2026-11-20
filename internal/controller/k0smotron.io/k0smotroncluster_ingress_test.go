@@ -227,7 +227,7 @@ func TestHasNativeIngressKonnectivity(t *testing.T) {
 		{"v1.34.1+k0s.0", false},
 		{"v1.34.5+k0s.0", false},
 		{"v1.27.9-k0s.0", false},
-		{"", false}, // defaults to DefaultK0SVersion (old)
+		{"", true}, // defaults to DefaultK0SVersion
 		{"not-a-version", false},
 	}
 	for _, tc := range cases {

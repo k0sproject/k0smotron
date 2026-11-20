@@ -9951,8 +9951,9 @@ spec:
                 type: array
               version:
                 description: |-
-                  Version defines the k0s version to be deployed. If empty k0smotron
-                  will pick it automatically.
+                  Version defines the k0s version to be deployed. If empty, k0smotron sets it on
+                  creation to the current k0s stable version, or to a built-in default version
+                  if the stable version can't be fetched. Once set, it is not changed automatically.
                 type: string
             type: object
           status:

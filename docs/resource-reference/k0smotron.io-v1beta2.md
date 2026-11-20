@@ -264,8 +264,9 @@ See https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-cons
         <td><b>version</b></td>
         <td>string</td>
         <td>
-          Version defines the k0s version to be deployed. If empty k0smotron
-will pick it automatically.<br/>
+          Version defines the k0s version to be deployed. If empty, k0smotron sets it on
+creation to the current k0s stable version, or to a built-in default version
+if the stable version can't be fetched. Once set, it is not changed automatically.<br/>
         </td>
         <td>false</td>
       </tr></tbody>

@@ -18,13 +18,17 @@ limitations under the License.
 package v1beta2
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	admissionv1 "k8s.io/api/admission/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
@@ -220,6 +224,42 @@ func TestValidateService(t *testing.T) {
 			for i, w := range tc.wantWarnings {
 				require.Contains(t, warnings[i], w)
 			}
+		})
+	}
+}
+
+func TestClusterDefaulter_Version(t *testing.T) {
+	defaulter := ClusterDefaulter{DefaultVersion: func(context.Context) string { return "v1.38.1+k0s.0" }}
+
+	tests := []struct {
+		name       string
+		defaulter  ClusterDefaulter
+		operation  admissionv1.Operation
+		oldVersion string
+		version    string
+		want       string
+	}{
+		{"create without resolver uses built-in default", ClusterDefaulter{}, admissionv1.Create, "", "", DefaultK0SVersion},
+		{"create uses resolved version", defaulter, admissionv1.Create, "", "", "v1.38.1+k0s.0"},
+		{"create keeps given version", defaulter, admissionv1.Create, "", "v1.36.2+k0s.0", "v1.36.2+k0s.0"},
+		{"update keeps previous version", defaulter, admissionv1.Update, "v1.37.3+k0s.0", "", "v1.37.3+k0s.0"},
+		{"update without previous version uses built-in default", defaulter, admissionv1.Update, "", "", DefaultK0SVersion},
+		{"update keeps given version", defaulter, admissionv1.Update, "v1.37.3+k0s.0", "v1.38.1+k0s.0", "v1.38.1+k0s.0"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			oldRaw, err := json.Marshal(&Cluster{Spec: ClusterSpec{Version: tt.oldVersion}})
+			require.NoError(t, err)
+			req := admission.Request{
+				Operation: tt.operation,
+				OldObject: runtime.RawExtension{Raw: oldRaw},
+			}
+			ctx := admission.NewContextWithRequest(context.Background(), req)
+
+			kmc := &Cluster{Spec: ClusterSpec{Version: tt.version}}
+			require.NoError(t, tt.defaulter.Default(ctx, kmc))
+			require.Equal(t, tt.want, kmc.Spec.Version)
 		})
 	}
 }
