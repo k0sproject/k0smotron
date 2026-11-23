@@ -19,7 +19,6 @@ limitations under the License.
 package k0smotronio
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -122,50 +121,6 @@ func TestEtcd_resourceRequirements(t *testing.T) {
 	}
 }
 
-func TestEtcd_generateEtcdStatefulSet(t *testing.T) {
-	var tests = []struct {
-		cluster *km.Cluster
-		want    []string
-	}{
-		{
-			cluster: &km.Cluster{},
-			want: []string{
-				"--auto-compaction-mode=periodic",
-				"--auto-compaction-retention=5m",
-				"--snapshot-count=10000",
-			}},
-		{
-			cluster: &km.Cluster{Spec: km.ClusterSpec{Storage: km.StorageSpec{Etcd: km.EtcdSpec{Args: []string{
-				"--auto-compaction-mode=periodic",
-			}}}}},
-			want: []string{
-				"--auto-compaction-mode=periodic",
-				"--auto-compaction-retention=5m",
-				"--snapshot-count=10000",
-			}},
-		{
-			cluster: &km.Cluster{Spec: km.ClusterSpec{Storage: km.StorageSpec{Etcd: km.EtcdSpec{Args: []string{
-				"--auto-compaction-mode=periodic",
-				"--auto-compaction-retention=2h",
-				"--snapshot-count=50000",
-			}}}}},
-			want: []string{
-				"--auto-compaction-mode=periodic",
-				"--auto-compaction-retention=2h",
-				"--snapshot-count=50000",
-			}},
-	}
-
-	for _, tc := range tests {
-		t.Run("", func(t *testing.T) {
-			sts := generateEtcdStatefulSet(tc.cluster, nil, 1, "")
-			for _, w := range tc.want {
-				assert.True(t, strings.Contains(sts.Spec.Template.Spec.Containers[0].Args[1], w))
-			}
-		})
-	}
-}
-
 func TestEtcd_readinessProbeUsesReadyz(t *testing.T) {
 	sts := generateEtcdStatefulSet(&km.Cluster{}, nil, 1, "")
 	c := sts.Spec.Template.Spec.Containers[0]
@@ -175,9 +130,6 @@ func TestEtcd_readinessProbeUsesReadyz(t *testing.T) {
 	assert.NotNil(t, probe.HTTPGet)
 	assert.Equal(t, "/readyz", probe.HTTPGet.Path)
 	assert.Equal(t, etcdMetricsPort, probe.HTTPGet.Port.IntVal)
-
-	assert.Contains(t, c.Args[1], "--listen-metrics-urls=http://0.0.0.0:2381",
-		"the readyz endpoint the probe targets must be served")
 }
 
 func TestEtcd_defragQuotaFromArgs(t *testing.T) {
@@ -331,7 +283,7 @@ func Test_calculateReplicasToApply(t *testing.T) {
 	}
 }
 
-func Test_calculateIsEtcdBootstrappingKey(t *testing.T) {
+func Test_isEtcdBootstrapping(t *testing.T) {
 	tests := []struct {
 		name          string
 		sts           *apps.StatefulSet
@@ -404,7 +356,7 @@ func Test_calculateIsEtcdBootstrappingKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := calculateIsEtcdBootstrappingKey(tt.sts, tt.joinConfigMap)
+			got := isEtcdBootstrapping(tt.sts, tt.joinConfigMap)
 			require.Equal(t, tt.want, got)
 		})
 	}

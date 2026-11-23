@@ -190,6 +190,17 @@ The certificate secrets follow the pattern: `<cluster-name>-<certificate-type>`
 - **Condition**: Created when `spec.storage.type` is `etcd` (default)
 - **Example**: `kmc-docker-test-etcd`
 
+#### etcd ConfigMap
+
+- **Name**: `kmc-<cluster-name>-etcd-config`
+- **Component**: `etcd`
+- **Purpose**: Contains the configuration consumed by each etcd pod:
+    - `entrypoint.sh`: the etcd container entrypoint.
+    - `join.sh`: the init container script that registers a new member in an existing etcd cluster.
+    - `bootstrapping`: `true` while the etcd cluster is being created for the first time, `false` afterwards.
+- **Condition**: Created when `spec.storage.type` is `etcd` (default)
+- **Example**: `kmc-docker-test-etcd-config`
+
 #### etcd CronJob (when defrag is enabled)
 
 - **Name**: `kmc-<cluster-name>-defrag`
