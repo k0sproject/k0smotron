@@ -68,6 +68,7 @@ func TestEtcd_etcdReplicasToApply(t *testing.T) {
 		{name: "scale up last step", desired: 3, current: 2, ready: 2, wantReplicas: 3},
 		{name: "scale up waits for current members", desired: 3, current: 2, ready: 1, wantReplicas: 2, wantScaleUpPending: true},
 		{name: "scale up waits with no member ready", desired: 5, current: 3, ready: 0, wantReplicas: 3, wantScaleUpPending: true},
+		{name: "scale up multi-step all ready", desired: 5, current: 3, ready: 3, wantReplicas: 4, wantScaleUpPending: true},
 		{name: "scale down", desired: 1, current: 3, ready: 0, wantReplicas: 1},
 	}
 
@@ -192,6 +193,20 @@ func TestEtcd_generateEtcdStatefulSet(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEtcd_readinessProbeUsesReadyz(t *testing.T) {
+	sts := generateEtcdStatefulSet(&km.Cluster{}, nil, 1, "")
+	c := sts.Spec.Template.Spec.Containers[0]
+
+	probe := c.ReadinessProbe
+	assert.Nil(t, probe.Exec, "the probe must be an httpGet on the metrics listener")
+	assert.NotNil(t, probe.HTTPGet)
+	assert.Equal(t, "/readyz", probe.HTTPGet.Path)
+	assert.Equal(t, etcdMetricsPort, probe.HTTPGet.Port.IntVal)
+
+	assert.Contains(t, c.Args[1], "--listen-metrics-urls=http://0.0.0.0:2381",
+		"the readyz endpoint the probe targets must be served")
 }
 
 func TestEtcd_certificateFingerprintAnnotation(t *testing.T) {
