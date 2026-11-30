@@ -18,6 +18,7 @@ linters:
     - modernize
     - govet
     - recvcheck
+    - errchkjson
   settings:
     forbidigo:
       analyze-types: false
