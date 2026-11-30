@@ -70,17 +70,15 @@ func TestReconcileMachinesScaleUp(t *testing.T) {
 	require.NoError(t, err)
 
 	firstMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -102,19 +100,17 @@ func TestReconcileMachinesScaleUp(t *testing.T) {
 	firstMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, firstMachineRelatedToControlPlane))
 	firstMachineControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
-			Namespace: ns.Name,
-			Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               firstMachineRelatedToControlPlane.GetName(),
-				UID:                firstMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
+		Namespace: ns.Name,
+		Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               firstMachineRelatedToControlPlane.GetName(),
+			UID:                firstMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, firstMachineControllerConfig))
 
@@ -122,17 +118,15 @@ func TestReconcileMachinesScaleUp(t *testing.T) {
 	require.NoError(t, err)
 
 	secondMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -154,29 +148,25 @@ func TestReconcileMachinesScaleUp(t *testing.T) {
 	secondMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, secondMachineRelatedToControlPlane))
 	secondMachineControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
-			Namespace: ns.Name,
-			Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               secondMachineRelatedToControlPlane.GetName(),
-				UID:                secondMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
+		Namespace: ns.Name,
+		Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               secondMachineRelatedToControlPlane.GetName(),
+			UID:                secondMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, secondMachineControllerConfig))
 
 	machineNotRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "external-machine",
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel: cluster.Name,
-			},
+		Name:      "external-machine",
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel: cluster.Name,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -203,10 +193,8 @@ func TestReconcileMachinesScaleUp(t *testing.T) {
 	}
 
 	restClient, _ := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	restClient.Client = fakeClient.Client
 
@@ -267,10 +255,8 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	}
 
 	restClient, _ := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	restClient.Client = fakeClient.Client
 
@@ -278,20 +264,18 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	require.NoError(t, err)
 
 	firstMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
-			OwnerReferences: []metav1.OwnerReference{kcpOwnerRef},
-			Finalizers:      []string{clusterv1.MachineFinalizer},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
 		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
+		},
+		OwnerReferences: []metav1.OwnerReference{kcpOwnerRef},
+		Finalizers:      []string{clusterv1.MachineFinalizer},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
 			Version:     "v1.30.0",
@@ -312,19 +296,17 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	firstMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, firstMachineRelatedToControlPlane))
 	firstControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
-			Namespace: ns.Name,
-			Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               firstMachineRelatedToControlPlane.GetName(),
-				UID:                firstMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
+		Namespace: ns.Name,
+		Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               firstMachineRelatedToControlPlane.GetName(),
+			UID:                firstMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, firstControllerConfig))
 
@@ -332,17 +314,15 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	require.NoError(t, err)
 
 	secondMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -364,19 +344,17 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	secondMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, secondMachineRelatedToControlPlane))
 	secondControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
-			Namespace: ns.Name,
-			Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               secondMachineRelatedToControlPlane.GetName(),
-				UID:                secondMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
+		Namespace: ns.Name,
+		Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               secondMachineRelatedToControlPlane.GetName(),
+			UID:                secondMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, secondControllerConfig))
 
@@ -384,17 +362,15 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	require.NoError(t, err)
 
 	thirdMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -416,29 +392,25 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	thirdMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, thirdMachineRelatedToControlPlane))
 	thirdControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
-			Namespace: ns.Name,
-			Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               thirdMachineRelatedToControlPlane.GetName(),
-				UID:                thirdMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
+		Namespace: ns.Name,
+		Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               thirdMachineRelatedToControlPlane.GetName(),
+			UID:                thirdMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, thirdControllerConfig))
 
 	machineNotRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "external-machine",
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel: cluster.Name,
-			},
+		Name:      "external-machine",
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel: cluster.Name,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -459,18 +431,16 @@ func TestReconcileMachinesScaleDown(t *testing.T) {
 	}
 	require.NoError(t, testEnv.Create(ctx, machineNotRelatedToControlPlane))
 	notRelatedControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "external-machine-bootstrap",
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               machineNotRelatedToControlPlane.GetName(),
-				UID:                machineNotRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      "external-machine-bootstrap",
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               machineNotRelatedToControlPlane.GetName(),
+			UID:                machineNotRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, notRelatedControllerConfig))
 
@@ -557,10 +527,8 @@ func TestReconcileMachinesSyncOldMachines(t *testing.T) {
 	}
 
 	restClient, _ := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	restClient.Client = fakeClient.Client
 
@@ -578,17 +546,15 @@ func TestReconcileMachinesSyncOldMachines(t *testing.T) {
 	require.NoError(t, err)
 
 	firstMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -610,18 +576,16 @@ func TestReconcileMachinesSyncOldMachines(t *testing.T) {
 	firstMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, firstMachineRelatedToControlPlane))
 	firstControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               firstMachineRelatedToControlPlane.GetName(),
-				UID:                firstMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               firstMachineRelatedToControlPlane.GetName(),
+			UID:                firstMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, firstControllerConfig))
 
@@ -629,17 +593,15 @@ func TestReconcileMachinesSyncOldMachines(t *testing.T) {
 	require.NoError(t, err)
 
 	secondMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -661,18 +623,16 @@ func TestReconcileMachinesSyncOldMachines(t *testing.T) {
 	secondMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, secondMachineRelatedToControlPlane))
 	secondControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               secondMachineRelatedToControlPlane.GetName(),
-				UID:                secondMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               secondMachineRelatedToControlPlane.GetName(),
+			UID:                secondMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, secondControllerConfig))
 
@@ -680,17 +640,15 @@ func TestReconcileMachinesSyncOldMachines(t *testing.T) {
 	require.NoError(t, err)
 
 	thirdMachineRelatedToControlPlane := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -712,18 +670,16 @@ func TestReconcileMachinesSyncOldMachines(t *testing.T) {
 	thirdMachineRelatedToControlPlane.SetOwnerReferences([]metav1.OwnerReference{kcpOwnerRef})
 	require.NoError(t, testEnv.Create(ctx, thirdMachineRelatedToControlPlane))
 	thirdControllerConfig := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
-			Namespace: ns.Name,
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               thirdMachineRelatedToControlPlane.GetName(),
-				UID:                thirdMachineRelatedToControlPlane.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 2),
+		Namespace: ns.Name,
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               thirdMachineRelatedToControlPlane.GetName(),
+			UID:                thirdMachineRelatedToControlPlane.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, thirdControllerConfig))
 
@@ -1135,10 +1091,8 @@ func buildTestController(t *testing.T, roundTripFunc func(*http.Request) (*http.
 		Client: restfake.CreateHTTPClient(roundTripFunc),
 	}
 	restClient, _ := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	restClient.Client = fakeClient.Client
 	clientSet, err := kubernetes.NewForConfig(testEnv.Config)
@@ -1161,17 +1115,15 @@ func createControlPlaneMachine(t *testing.T, name, namespace string, cluster *cl
 	require.NoError(t, err)
 
 	machine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
-			Annotations: map[string]string{
-				cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
-			},
+		Name:      name,
+		Namespace: namespace,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
+		},
+		Annotations: map[string]string{
+			cpv1beta2.MachineK0sConfigAnnotation: k0sConfigAnnotationValue,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -1194,19 +1146,17 @@ func createControlPlaneMachine(t *testing.T, name, namespace string, cluster *cl
 	require.NoError(t, testEnv.Create(ctx, machine))
 
 	config := &bootstrapv2.K0sControllerConfig{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-			Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         "cluster.x-k8s.io/v1beta1",
-				Kind:               "Machine",
-				Name:               machine.GetName(),
-				UID:                machine.GetUID(),
-				BlockOwnerDeletion: new(true),
-				Controller:         new(true),
-			}},
-		},
+		Name:      name,
+		Namespace: namespace,
+		Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         "cluster.x-k8s.io/v1beta1",
+			Kind:               "Machine",
+			Name:               machine.GetName(),
+			UID:                machine.GetUID(),
+			BlockOwnerDeletion: new(true),
+			Controller:         new(true),
+		}},
 	}
 	require.NoError(t, testEnv.Create(ctx, config))
 	return machine, config
@@ -1451,20 +1401,18 @@ func TestSetEtcdMemberHealthyCondition(t *testing.T) {
 	require.NoError(t, err)
 
 	cluster := &clusterv1.Cluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "etcd-health", Namespace: ns.Name},
-		Spec:       clusterv1.ClusterSpec{ControlPlaneEndpoint: clusterv1.APIEndpoint{Host: "host", Port: 6443}},
+		Name: "etcd-health", Namespace: ns.Name,
+		Spec: clusterv1.ClusterSpec{ControlPlaneEndpoint: clusterv1.APIEndpoint{Host: "host", Port: 6443}},
 	}
 	require.NoError(t, testEnv.Create(ctx, cluster))
 
 	machine := func(name string) *clusterv1.Machine {
 		m := &clusterv1.Machine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					clusterv1.ClusterNameLabel:         cluster.Name,
-					clusterv1.MachineControlPlaneLabel: "true",
-				},
+			Name:      name,
+			Namespace: ns.Name,
+			Labels: map[string]string{
+				clusterv1.ClusterNameLabel:         cluster.Name,
+				clusterv1.MachineControlPlaneLabel: "true",
 			},
 			Spec: clusterv1.MachineSpec{
 				ClusterName: cluster.Name,
@@ -1606,18 +1554,16 @@ func TestReconcileMachinesElectsTheUnhealthyEtcdMember(t *testing.T) {
 		require.NoError(t, err)
 
 		m := &clusterv1.Machine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: ns.Name,
-				Labels: map[string]string{
-					clusterv1.ClusterNameLabel:             cluster.Name,
-					clusterv1.MachineControlPlaneLabel:     "true",
-					clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-				},
-				Annotations:     map[string]string{cpv1beta2.MachineK0sConfigAnnotation: annotation},
-				OwnerReferences: []metav1.OwnerReference{kcpOwnerRef},
-				Finalizers:      []string{clusterv1.MachineFinalizer},
+			Name:      name,
+			Namespace: ns.Name,
+			Labels: map[string]string{
+				clusterv1.ClusterNameLabel:             cluster.Name,
+				clusterv1.MachineControlPlaneLabel:     "true",
+				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
 			},
+			Annotations:     map[string]string{cpv1beta2.MachineK0sConfigAnnotation: annotation},
+			OwnerReferences: []metav1.OwnerReference{kcpOwnerRef},
+			Finalizers:      []string{clusterv1.MachineFinalizer},
 			Spec: clusterv1.MachineSpec{
 				ClusterName: cluster.Name,
 				Version:     "v1.30.0",
@@ -1638,11 +1584,9 @@ func TestReconcileMachinesElectsTheUnhealthyEtcdMember(t *testing.T) {
 		require.NoError(t, testEnv.Create(ctx, m))
 
 		config := &bootstrapv2.K0sControllerConfig{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: ns.Name,
-				Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
-			},
+			Name:      name,
+			Namespace: ns.Name,
+			Labels:    controlPlaneCommonLabelsForCluster(kcp, cluster.Name),
 			Spec: bootstrapv2.K0sControllerConfigSpec{
 				Version:       kcp.Spec.Version,
 				K0sConfigSpec: &outdated.Spec.K0sConfigSpec,
@@ -1663,7 +1607,7 @@ func TestReconcileMachinesElectsTheUnhealthyEtcdMember(t *testing.T) {
 
 	member := func(name, joined string) etcdMember {
 		return etcdMember{
-			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Name: name,
 			Status: etcdMemberStatus{Conditions: []etcdMemberCondition{
 				{Type: etcdMemberConditionTypeJoined, Status: joined},
 			}},
@@ -1673,10 +1617,8 @@ func TestReconcileMachinesElectsTheUnhealthyEtcdMember(t *testing.T) {
 		member("cp-oldest", "True"), member("cp-broken", "False"), member("cp-newest", "True"),
 	}}
 	restClient, err := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	require.NoError(t, err)
 	restClient.Client = restfake.CreateHTTPClient(frt.run)
@@ -1743,10 +1685,8 @@ func TestReconcileMachinesScaleUpCarriesRemediationLineage(t *testing.T) {
 	frt := &fakeRoundTripper{}
 	fakeClient := &restfake.RESTClient{Client: restfake.CreateHTTPClient(frt.run)}
 	restClient, _ := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	restClient.Client = fakeClient.Client
 

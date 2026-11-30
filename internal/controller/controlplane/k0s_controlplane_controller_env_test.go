@@ -382,14 +382,12 @@ func TestReconcileKubeconfigTunnelingModeNotEnabled(t *testing.T) {
 	}(kcp, cluster, ns)
 
 	kubeconfigSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-			Namespace: cluster.Namespace,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel: cluster.Name,
-			},
-			OwnerReferences: []metav1.OwnerReference{},
+		Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+		Namespace: cluster.Namespace,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel: cluster.Name,
 		},
+		OwnerReferences: []metav1.OwnerReference{},
 		Data: map[string][]byte{
 			secret.KubeconfigDataName: {},
 		},
@@ -444,14 +442,12 @@ func TestReconcileKubeconfigTunnelingModeProxy(t *testing.T) {
 	}(kcp, cluster, ns)
 
 	kubeconfigSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-			Namespace: cluster.Namespace,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel: cluster.Name,
-			},
-			OwnerReferences: []metav1.OwnerReference{},
+		Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+		Namespace: cluster.Namespace,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel: cluster.Name,
 		},
+		OwnerReferences: []metav1.OwnerReference{},
 		Data: map[string][]byte{
 			secret.KubeconfigDataName: {},
 		},
@@ -542,14 +538,12 @@ func TestReconcileKubeconfigTunnelingModeTunnel(t *testing.T) {
 	}(kcp, cluster, ns)
 
 	kubeconfigSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-			Namespace: cluster.Namespace,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel: cluster.Name,
-			},
-			OwnerReferences: []metav1.OwnerReference{},
+		Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+		Namespace: cluster.Namespace,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel: cluster.Name,
 		},
+		OwnerReferences: []metav1.OwnerReference{},
 		Data: map[string][]byte{
 			secret.KubeconfigDataName: {},
 		},
@@ -624,22 +618,18 @@ func TestReconcileKubeconfigCertsRotation(t *testing.T) {
 	}
 	tunnelingSpecs := []tunneligSpec{
 		{
-			TunnelingSpec: bootstrapv2.TunnelingSpec{
-				Enabled:           true,
-				Mode:              "proxy",
-				ServerAddress:     "test.com",
-				TunnelingNodePort: 9999,
-			},
-			secretName: secret.Name(cluster.Name+"-proxied", secret.Kubeconfig),
+			Enabled:           true,
+			Mode:              "proxy",
+			ServerAddress:     "test.com",
+			TunnelingNodePort: 9999,
+			secretName:        secret.Name(cluster.Name+"-proxied", secret.Kubeconfig),
 		},
 		{
-			TunnelingSpec: bootstrapv2.TunnelingSpec{
-				Enabled:           true,
-				Mode:              "tunnel",
-				ServerAddress:     "test.com",
-				TunnelingNodePort: 9999,
-			},
-			secretName: secret.Name(cluster.Name+"-tunneled", secret.Kubeconfig),
+			Enabled:           true,
+			Mode:              "tunnel",
+			ServerAddress:     "test.com",
+			TunnelingNodePort: 9999,
+			secretName:        secret.Name(cluster.Name+"-tunneled", secret.Kubeconfig),
 		},
 	}
 
@@ -651,14 +641,12 @@ func TestReconcileKubeconfigCertsRotation(t *testing.T) {
 
 		secretsWithCertsToRotate := []*corev1.Secret{}
 		kubeconfigSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      secret.Name(cluster.Name, secret.Kubeconfig),
-				Namespace: cluster.Namespace,
-				Labels: map[string]string{
-					clusterv1.ClusterNameLabel: cluster.Name,
-				},
-				OwnerReferences: []metav1.OwnerReference{},
+			Name:      secret.Name(cluster.Name, secret.Kubeconfig),
+			Namespace: cluster.Namespace,
+			Labels: map[string]string{
+				clusterv1.ClusterNameLabel: cluster.Name,
 			},
+			OwnerReferences: []metav1.OwnerReference{},
 			Data: map[string][]byte{
 				secret.KubeconfigDataName: outdatedKubeconfigData,
 			},
@@ -667,14 +655,12 @@ func TestReconcileKubeconfigCertsRotation(t *testing.T) {
 		secretsWithCertsToRotate = append(secretsWithCertsToRotate, kubeconfigSecret)
 
 		tunneledKubeconfigSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      tunnelingSpecs[i].secretName,
-				Namespace: cluster.Namespace,
-				Labels: map[string]string{
-					clusterv1.ClusterNameLabel: cluster.Name,
-				},
-				OwnerReferences: []metav1.OwnerReference{},
+			Name:      tunnelingSpecs[i].secretName,
+			Namespace: cluster.Namespace,
+			Labels: map[string]string{
+				clusterv1.ClusterNameLabel: cluster.Name,
 			},
+			OwnerReferences: []metav1.OwnerReference{},
 			Data: map[string][]byte{
 				secret.KubeconfigDataName: outdatedKubeconfigData,
 			},
@@ -981,12 +967,10 @@ func TestReconcileDeleteControlPlanes(t *testing.T) {
 	clusterOwnerRef := *metav1.NewControllerRef(kcp, clusterv1.GroupVersion.WithKind("Cluster"))
 
 	workerMachine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel: cluster.Name,
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 0),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel: cluster.Name,
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -1009,14 +993,12 @@ func TestReconcileDeleteControlPlanes(t *testing.T) {
 	require.NoError(t, testEnv.Create(ctx, workerMachine))
 
 	controlplaneMachine := &clusterv1.Machine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
-			Namespace: ns.Name,
-			Labels: map[string]string{
-				clusterv1.ClusterNameLabel:             cluster.Name,
-				clusterv1.MachineControlPlaneLabel:     "true",
-				clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
-			},
+		Name:      fmt.Sprintf("%s-%d", kcp.Name, 1),
+		Namespace: ns.Name,
+		Labels: map[string]string{
+			clusterv1.ClusterNameLabel:             cluster.Name,
+			clusterv1.MachineControlPlaneLabel:     "true",
+			clusterv1.MachineControlPlaneNameLabel: kcp.GetName(),
 		},
 		Spec: clusterv1.MachineSpec{
 			ClusterName: cluster.Name,
@@ -1078,10 +1060,8 @@ func TestReconcileInitializeControlPlanes(t *testing.T) {
 	}
 
 	restClient, _ := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	restClient.Client = fakeClient.Client
 
@@ -1302,23 +1282,17 @@ func (f *fakeRoundTripper) run(req *http.Request) (*http.Response, error) {
 
 func newCluster(namespacedName *types.NamespacedName) *clusterv1.Cluster {
 	return &clusterv1.Cluster{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "Cluster",
-			APIVersion: clusterv1.GroupVersion.String(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: namespacedName.Namespace,
-			Name:      namespacedName.Name,
-		},
+		Kind:       "Cluster",
+		APIVersion: clusterv1.GroupVersion.String(),
+		Namespace:  namespacedName.Namespace,
+		Name:       namespacedName.Name,
 	}
 }
 
 func createNode() *corev1.Node {
 	return &corev1.Node{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   "foo",
-			Labels: map[string]string{"node-role.kubernetes.io/control-plane": ""},
-		},
+		Name:   "foo",
+		Labels: map[string]string{"node-role.kubernetes.io/control-plane": ""},
 		Status: corev1.NodeStatus{
 			Addresses: []corev1.NodeAddress{
 				{
@@ -1347,24 +1321,20 @@ func createClusterWithControlPlane(namespace string) (*clusterv1.Cluster, *cpv1b
 	}
 
 	kcp := &cpv1beta2.K0sControlPlane{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: cpv1beta2.GroupVersion.String(),
-			Kind:       "K0sControlPlane",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      kcpName,
-			Namespace: namespace,
-			UID:       "1",
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					Kind:       "Cluster",
-					APIVersion: clusterv1.GroupVersion.String(),
-					Name:       kcpName,
-					UID:        "1",
-				},
+		APIVersion: cpv1beta2.GroupVersion.String(),
+		Kind:       "K0sControlPlane",
+		Name:       kcpName,
+		Namespace:  namespace,
+		UID:        "1",
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Kind:       "Cluster",
+				APIVersion: clusterv1.GroupVersion.String(),
+				Name:       kcpName,
+				UID:        "1",
 			},
-			Finalizers: []string{cpv1beta2.K0sControlPlaneFinalizer},
 		},
+		Finalizers: []string{cpv1beta2.K0sControlPlaneFinalizer},
 		Spec: cpv1beta2.K0sControlPlaneSpec{
 			MachineTemplate: &cpv1beta2.K0sControlPlaneMachineTemplate{
 				Spec: cpv1beta2.K0sControlPlaneMachineTemplateSpec{
@@ -1472,13 +1442,13 @@ func TestSetupWithManagerWatchesTheClusterCache(t *testing.T) {
 		// that turns a cluster into its own control plane.
 		require.Len(t, cache.mapFuncs, 1)
 		cluster := &clusterv1.Cluster{
-			ObjectMeta: metav1.ObjectMeta{Name: "c", Namespace: "ns"},
+			Name: "c", Namespace: "ns",
 			Spec: clusterv1.ClusterSpec{
 				ControlPlaneRef: clusterv1.ContractVersionedObjectReference{Kind: "K0sControlPlane", Name: "cp"},
 			},
 		}
 		require.Equal(t,
-			[]ctrl.Request{{NamespacedName: client.ObjectKey{Namespace: "ns", Name: "cp"}}},
+			[]ctrl.Request{{Namespace: "ns", Name: "cp"}},
 			cache.mapFuncs[0](ctx, cluster))
 	})
 
@@ -1506,13 +1476,13 @@ func TestHostedSetupWithManagerWatchesTheClusterCache(t *testing.T) {
 
 	require.Len(t, cache.mapFuncs, 1)
 	cluster := &clusterv1.Cluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "c", Namespace: "ns"},
+		Name: "c", Namespace: "ns",
 		Spec: clusterv1.ClusterSpec{
 			ControlPlaneRef: clusterv1.ContractVersionedObjectReference{Kind: "K0smotronControlPlane", Name: "cp"},
 		},
 	}
 	require.Equal(t,
-		[]ctrl.Request{{NamespacedName: client.ObjectKey{Namespace: "ns", Name: "cp"}}},
+		[]ctrl.Request{{Namespace: "ns", Name: "cp"}},
 		cache.mapFuncs[0](ctx, cluster))
 
 	// A cluster running the other flavour must not be enqueued here.
@@ -1659,10 +1629,8 @@ func TestReconcileRecordsObservedGeneration(t *testing.T) {
 		Client: restfake.CreateHTTPClient(frt.run),
 	}
 	restClient, _ := rest.RESTClientFor(&rest.Config{
-		ContentConfig: rest.ContentConfig{
-			NegotiatedSerializer: scheme.Codecs,
-			GroupVersion:         &metav1.SchemeGroupVersion,
-		},
+		NegotiatedSerializer: scheme.Codecs,
+		GroupVersion:         &metav1.SchemeGroupVersion,
 	})
 	restClient.Client = fakeClient.Client
 

@@ -26,7 +26,6 @@ import (
 	"github.com/k0sproject/k0smotron/v2/internal/util"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -42,10 +41,8 @@ func TestResolveFiles(t *testing.T) {
 	secretKeyRef := "key"
 	secretContent := "secretcontent"
 	secretFileContent := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secretRef,
-			Namespace: ns.Name,
-		},
+		Name:      secretRef,
+		Namespace: ns.Name,
 		Data: map[string][]byte{
 			secretKeyRef: []byte(secretContent),
 		},
@@ -56,10 +53,8 @@ func TestResolveFiles(t *testing.T) {
 	configmapKeyRef := "key"
 	configmapContent := "configmapcontent"
 	configmapFileContent := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      configmapRef,
-			Namespace: ns.Name,
-		},
+		Name:      configmapRef,
+		Namespace: ns.Name,
 		Data: map[string]string{
 			configmapKeyRef: configmapContent,
 		},
@@ -144,10 +139,8 @@ func TestResolveFilesErrorExtractingFileContent(t *testing.T) {
 
 	secretRef := "my-secret-file-content"
 	secretFileContent := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      secretRef,
-			Namespace: ns.Name,
-		},
+		Name:      secretRef,
+		Namespace: ns.Name,
 		Data: map[string][]byte{
 			"realkey": []byte("somecontent"),
 		},
@@ -169,10 +162,8 @@ func TestResolveFilesErrorExtractingFileContent(t *testing.T) {
 
 	configmapRef := "my-configmap-file-content"
 	configmapFileContent := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      configmapRef,
-			Namespace: ns.Name,
-		},
+		Name:      configmapRef,
+		Namespace: ns.Name,
 		Data: map[string]string{
 			"realkey": "somecontent",
 		},
@@ -205,14 +196,10 @@ func newCluster(namespace string) *clusterv1.Cluster {
 	clusterName := fmt.Sprintf("foo-%s", util.RandomString(6))
 
 	return &clusterv1.Cluster{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "Cluster",
-			APIVersion: clusterv1.GroupVersion.String(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: namespace,
-			Name:      clusterName,
-		},
+		Kind:       "Cluster",
+		APIVersion: clusterv1.GroupVersion.String(),
+		Namespace:  namespace,
+		Name:       clusterName,
 		Spec: clusterv1.ClusterSpec{
 			Paused: new(false),
 			ControlPlaneEndpoint: clusterv1.APIEndpoint{

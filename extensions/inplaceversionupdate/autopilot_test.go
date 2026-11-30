@@ -25,7 +25,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/kubernetes/fake"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
@@ -34,7 +33,7 @@ import (
 )
 
 func node(name string, labels map[string]string) *corev1.Node {
-	return &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: labels}}
+	return &corev1.Node{Name: name, Labels: labels}
 }
 
 func TestResolveWorkerNode(t *testing.T) {
@@ -83,8 +82,8 @@ func planWithTarget(target string, discovery map[string]any) *unstructured.Unstr
 }
 
 func TestPlanTargetsMachine(t *testing.T) {
-	worker := &clusterv1.Machine{ObjectMeta: metav1.ObjectMeta{Name: "md-0-abcde"}}
-	controlPlane := &clusterv1.Machine{ObjectMeta: metav1.ObjectMeta{Name: "cp-0"}}
+	worker := &clusterv1.Machine{Name: "md-0-abcde"}
+	controlPlane := &clusterv1.Machine{Name: "cp-0"}
 
 	selectorPlan := planWithTarget("workers", map[string]any{
 		"selector": map[string]any{"labels": workerNodeSelector("md-0-abcde")},

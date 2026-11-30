@@ -35,7 +35,7 @@ import (
 
 func pod(name string, ready bool, terminating bool) corev1.Pod {
 	p := corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Name: name,
 		Status: corev1.PodStatus{
 			Phase: corev1.PodRunning,
 			Conditions: []corev1.PodCondition{{
@@ -67,12 +67,12 @@ func TestScrapeDeploymentReconcileCountersSkipsPodsThatCannotAnswer(t *testing.T
 		switch {
 		case r.URL.Path == "/apis/apps/v1/namespaces/ns/deployments/d":
 			_ = json.NewEncoder(w).Encode(&appsv1.Deployment{
-				TypeMeta:   metav1.TypeMeta{APIVersion: "apps/v1", Kind: "Deployment"},
-				ObjectMeta: metav1.ObjectMeta{Name: "d", Namespace: "ns"},
-				Spec:       appsv1.DeploymentSpec{Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "d"}}},
+				APIVersion: "apps/v1", Kind: "Deployment",
+				Name: "d", Namespace: "ns",
+				Spec: appsv1.DeploymentSpec{Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "d"}}},
 			})
 		case r.URL.Path == "/api/v1/namespaces/ns/pods":
-			_ = json.NewEncoder(w).Encode(&corev1.PodList{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "PodList"}, Items: pods})
+			_ = json.NewEncoder(w).Encode(&corev1.PodList{APIVersion: "v1", Kind: "PodList", Items: pods})
 		case strings.HasSuffix(r.URL.Path, "/proxy/metrics"):
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = w.Write([]byte(reconcileMetricName + `{controller="kcp"} 3` + "\n"))
