@@ -42,6 +42,8 @@ import (
 
 var etcdEntrypointScriptTmpl *template.Template
 
+const etcdMetricsPort int32 = 2381
+
 func init() {
 	etcdEntrypointScriptTmpl = template.Must(template.New("entrypoint.sh").Parse(etcdEntrypointScriptTemplate))
 }
@@ -363,8 +365,9 @@ func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, rep
 						},
 						Resources: kmc.Spec.Storage.Etcd.Resources,
 						ReadinessProbe: &v1.Probe{
-							Exec: &v1.ExecAction{
-								Command: []string{"etcdctl", "endpoint", "health"},
+							HTTPGet: &v1.HTTPGetAction{
+								Path: "/readyz",
+								Port: intstr.FromInt32(etcdMetricsPort),
 							},
 						},
 						Ports: []v1.ContainerPort{
@@ -377,6 +380,11 @@ func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, rep
 								Name:          "peer",
 								Protocol:      v1.ProtocolTCP,
 								ContainerPort: 2380,
+							},
+							{
+								Name:          "metrics",
+								Protocol:      v1.ProtocolTCP,
+								ContainerPort: etcdMetricsPort,
 							},
 						},
 						VolumeMounts: []v1.VolumeMount{
@@ -489,6 +497,7 @@ fi
 etcd --name ${HOSTNAME} \
   --listen-peer-urls=https://0.0.0.0:2380 \
   --listen-client-urls=https://0.0.0.0:2379 \
+  --listen-metrics-urls=http://0.0.0.0:2381 \
   --advertise-client-urls=https://${HOSTNAME}.${SVC_NAME}:2379 \
   --initial-advertise-peer-urls=https://${HOSTNAME}.${SVC_NAME}:2380 \
   --client-cert-auth=true \
