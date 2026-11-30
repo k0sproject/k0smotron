@@ -209,6 +209,24 @@ func TestEtcd_readinessProbeUsesReadyz(t *testing.T) {
 		"the readyz endpoint the probe targets must be served")
 }
 
+func TestEtcd_defragQuotaFromArgs(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"flag=value form", []string{"--quota-backend-bytes=3221225472"}, "3221225472"},
+		{"flag value form", []string{"--quota-backend-bytes", "3221225472"}, "3221225472"},
+		{"absent", []string{"--snapshot-count=10000"}, ""},
+		{"flag with no value is ignored", []string{"--quota-backend-bytes"}, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, argValue(tc.args, "--quota-backend-bytes"))
+		})
+	}
+}
+
 func TestEtcd_certificateFingerprintAnnotation(t *testing.T) {
 	kmc := &km.Cluster{
 		Name: "kmc", Namespace: "default",
