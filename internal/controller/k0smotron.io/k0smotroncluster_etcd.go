@@ -44,6 +44,20 @@ var etcdEntrypointScriptTmpl *template.Template
 
 const etcdMetricsPort int32 = 2381
 
+// argValue returns the value of "--flag=value" or "--flag value" in args, or ""
+// if the flag is absent or has no value.
+func argValue(args []string, flag string) string {
+	for i, a := range args {
+		if v, ok := strings.CutPrefix(a, flag+"="); ok {
+			return v
+		}
+		if a == flag && i+1 < len(args) {
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
 func init() {
 	etcdEntrypointScriptTmpl = template.Must(template.New("entrypoint.sh").Parse(etcdEntrypointScriptTemplate))
 }
@@ -116,6 +130,19 @@ func (scope *kmcScope) reconcileEtcdDefragJob(ctx context.Context, kmc *km.Clust
 	// would match the etcd or control plane Service selectors.
 	metadataLabels["component"] = kcontrollerutil.ComponentEtcdDefrag
 
+	defragArgs := []string{
+		fmt.Sprintf("--endpoints=https://%s:2379", kmc.GetEtcdServiceName()),
+		"--cacert=/var/lib/k0s/pki/etcd/ca.crt",
+		"--cert=/var/lib/k0s/pki/etcd/client.crt",
+		"--key=/var/lib/k0s/pki/etcd/client.key",
+		"--cluster",
+		"--defrag-rule",
+		kmc.Spec.Storage.Etcd.DefragJob.Rule,
+	}
+	if quota := argValue(kmc.Spec.Storage.Etcd.Args, "--quota-backend-bytes"); quota != "" {
+		defragArgs = append(defragArgs, "--etcd-storage-quota-bytes="+quota)
+	}
+
 	cronJob := batchv1.CronJob{
 		APIVersion:  "batch/v1",
 		Kind:        "CronJob",
@@ -139,15 +166,7 @@ func (scope *kmcScope) reconcileEtcdDefragJob(ctx context.Context, kmc *km.Clust
 									Name:            "etcd-defrag",
 									Image:           kmc.Spec.Storage.Etcd.DefragJob.Image,
 									ImagePullPolicy: v1.PullIfNotPresent,
-									Args: []string{
-										fmt.Sprintf("--endpoints=https://%s:2379", kmc.GetEtcdServiceName()),
-										"--cacert=/var/lib/k0s/pki/etcd/ca.crt",
-										"--cert=/var/lib/k0s/pki/etcd/client.crt",
-										"--key=/var/lib/k0s/pki/etcd/client.key",
-										"--cluster",
-										"--defrag-rule",
-										kmc.Spec.Storage.Etcd.DefragJob.Rule,
-									},
+									Args:            defragArgs,
 									VolumeMounts: []v1.VolumeMount{
 										{Name: "certs", MountPath: "/var/lib/k0s/pki/etcd/"},
 									},
