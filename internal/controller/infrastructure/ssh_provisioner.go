@@ -299,6 +299,10 @@ func (p *SSHProvisioner) uploadFile(ctx context.Context, runner commandRunner, f
 		_ = destFile.Close()
 		return fmt.Errorf("failed to write to remote file: %w", err)
 	}
+	// Close the file before the chown, and report a close error instead of dropping it.
+	if err := destFile.Close(); err != nil {
+		return fmt.Errorf("failed to close remote file: %w", err)
+	}
 	// On Windows the close is what confirms the remote helper finished the write.
 	if err := destFile.Close(); err != nil {
 		return fmt.Errorf("failed to close remote file: %w", err)
