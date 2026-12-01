@@ -109,7 +109,7 @@ func InstallReleasedK0smotronOperator(ctx context.Context, kc *kubernetes.Client
 		return err
 	}
 
-	installFileName, err := downloadStandaloneInstall(version)
+	installFileName, err := downloadStandaloneInstall(ctx, version)
 	if err != nil {
 		return err
 	}
@@ -585,8 +585,8 @@ func WaitForRolloutCompleted(ctx context.Context, kc *kubernetes.Clientset, name
 
 // DeleteCluster deletes the cluster with the given name and namespace by executing the
 // `kubectl delete cluster` command.
-func DeleteCluster(clusterName string) error {
-	out, err := exec.Command("kubectl", "delete", "cluster", clusterName).CombinedOutput()
+func DeleteCluster(ctx context.Context, clusterName string) error {
+	out, err := exec.CommandContext(ctx, "kubectl", "delete", "cluster", clusterName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to delete cluster objects: %s", string(out))
 	}
@@ -616,13 +616,17 @@ func GetControlPlaneMachinesByKcpName(ctx context.Context, kcpName string, names
 	return result, nil
 }
 
-func downloadStandaloneInstall(version string) (string, error) {
+func downloadStandaloneInstall(ctx context.Context, version string) (string, error) {
 	u, err := url.JoinPath("https://docs.k0smotron.io", version, "install-standalone.yaml")
 	if err != nil {
 		return "", err
 	}
 
-	response, err := http.Get(u)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to create request for k0smotron install file: %w", err)
+	}
+	response, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to download k0smotron install file: %w", err)
 	}
