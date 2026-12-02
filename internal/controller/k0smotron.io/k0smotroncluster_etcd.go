@@ -17,13 +17,10 @@ limitations under the License.
 package k0smotronio
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"maps"
-	"strconv"
 	"strings"
-	"text/template"
 	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
@@ -41,8 +38,6 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 )
 
-var etcdEntrypointScriptTmpl *template.Template
-
 const etcdMetricsPort int32 = 2381
 
 // argValue returns the value of "--flag=value" or "--flag value" in args, or ""
@@ -57,10 +52,6 @@ func argValue(args []string, flag string) string {
 		}
 	}
 	return ""
-}
-
-func init() {
-	etcdEntrypointScriptTmpl = template.Must(template.New("entrypoint.sh").Parse(etcdEntrypointScriptTemplate))
 }
 
 func (scope *kmcScope) reconcileEtcd(ctx context.Context, kmc *km.Cluster, certFingerprint string) (ctrl.Result, error) {
@@ -217,14 +208,14 @@ func (scope *kmcScope) reconcileEtcdStatefulSet(ctx context.Context, kmc *km.Clu
 		}
 		foundStatefulSet = nil
 	}
-	joinConfigMap, err := scope.clienSet.CoreV1().ConfigMaps(kmc.Namespace).Get(ctx, kmc.GetEtcdJoinConfigMapName(), metav1.GetOptions{})
+	etcdConfigMap, err := scope.clienSet.CoreV1().ConfigMaps(kmc.Namespace).Get(ctx, kmc.GetEtcdConfigMapName(), metav1.GetOptions{})
 	if err != nil {
 		if !apierrors.IsNotFound(err) {
 			return ctrl.Result{}, err
 		}
-		joinConfigMap = nil
+		etcdConfigMap = nil
 	}
-	wasBootstrapping := joinConfigMap != nil && joinConfigMap.Data[isEtcdBootstrappingKey] == "true"
+	wasBootstrapping := etcdConfigMap != nil && etcdConfigMap.Data[isEtcdBootstrappingKey] == "true"
 
 	desiredReplicas := calculateDesiredEtcdReplicas(kmc)
 
@@ -237,17 +228,15 @@ func (scope *kmcScope) reconcileEtcdStatefulSet(ctx context.Context, kmc *km.Clu
 		replicasToApply = calculateReplicasToApply(desiredReplicas, currentReplicas, readyReplicas, wasBootstrapping)
 	}
 
-	isBootstrapping := calculateIsEtcdBootstrappingKey(foundStatefulSet, joinConfigMap)
-
-	joinConfigMap = generateEtcdJoinConfigMap(kmc, isBootstrapping)
-	_ = kcontrollerutil.SetExternalOwnerReference(kmc, joinConfigMap, scope.client.Scheme(), scope.externalOwner)
-	if err := scope.reconcileResource(ctx, kmc, joinConfigMap); err != nil {
-		return ctrl.Result{}, fmt.Errorf("error reconciling etcd join configmap: %w", err)
+	err = scope.reconcileEtcdConfigMap(ctx, kmc, replicasToApply, isEtcdBootstrapping(foundStatefulSet, etcdConfigMap))
+	if err != nil {
+		return ctrl.Result{}, err
 	}
 
 	effectiveFingerprint := effectiveCertFingerprint(foundStatefulSet, certFingerprint, scope.currentReconcileState.certificatesRenewed)
 
 	statefulSet := generateEtcdStatefulSet(kmc, foundStatefulSet, replicasToApply, effectiveFingerprint)
+
 	_ = kcontrollerutil.SetExternalOwnerReference(kmc, &statefulSet, scope.client.Scheme(), scope.externalOwner)
 	err = scope.reconcileResource(ctx, kmc, &statefulSet)
 	if err != nil {
@@ -263,12 +252,13 @@ func (scope *kmcScope) reconcileEtcdStatefulSet(ctx context.Context, kmc *km.Clu
 }
 
 const (
-	etcdJoinScriptKey      = "join.sh"
-	isEtcdBootstrappingKey = "bootstrap"
-	etcdJoinMountPath      = "/etcd-join"
+	etcdJoinScriptKey       = "join.sh"
+	etcdEntrypointScriptKey = "entrypoint.sh"
+	isEtcdBootstrappingKey  = "bootstrapping"
+	etcdConfigMountPath     = "/etcd-config"
 )
 
-func calculateIsEtcdBootstrappingKey(sts *apps.StatefulSet, joinConfigMap *v1.ConfigMap) bool {
+func isEtcdBootstrapping(sts *apps.StatefulSet, joinConfigMap *v1.ConfigMap) bool {
 	if sts == nil || sts.GetName() == "" {
 		// No StatefulSet, no members: there is no cluster to join.
 		return true
@@ -284,21 +274,6 @@ func calculateIsEtcdBootstrappingKey(sts *apps.StatefulSet, joinConfigMap *v1.Co
 	}
 	// If there is any replica ready, we consider the etcd to be created.
 	return sts.Status.ReadyReplicas == 0
-}
-
-func generateEtcdJoinConfigMap(kmc *km.Cluster, isEtcdBootstrapping bool) *v1.ConfigMap {
-	return &v1.ConfigMap{
-		Kind:        "ConfigMap",
-		APIVersion:  "v1",
-		Name:        kmc.GetEtcdJoinConfigMapName(),
-		Namespace:   kmc.Namespace,
-		Labels:      kcontrollerutil.LabelsForK0smotronComponent(kmc, kcontrollerutil.ComponentEtcd),
-		Annotations: kcontrollerutil.AnnotationsForK0smotronCluster(kmc),
-		Data: map[string]string{
-			etcdJoinScriptKey:      etcdJoinScript,
-			isEtcdBootstrappingKey: strconv.FormatBool(isEtcdBootstrapping),
-		},
-	}
 }
 
 func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, replicas int32, certFingerprint string) apps.StatefulSet {
@@ -327,13 +302,6 @@ func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, rep
 	if kmc.Spec.Storage.Etcd.Persistence.StorageClass != "" {
 		pvc.Spec.StorageClassName = &kmc.Spec.Storage.Etcd.Persistence.StorageClass
 	}
-
-	var etcdEntrypointScriptBuf bytes.Buffer
-	_ = etcdEntrypointScriptTmpl.Execute(&etcdEntrypointScriptBuf, struct {
-		Args []string
-	}{
-		Args: kmc.Spec.Storage.Etcd.Args,
-	})
 
 	statefulSet := apps.StatefulSet{
 		APIVersion:  "apps/v1",
@@ -412,9 +380,9 @@ func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, rep
 							},
 						},
 						{
-							Name: "join",
+							Name: "config",
 							ConfigMap: &v1.ConfigMapVolumeSource{
-								Name: kmc.GetEtcdJoinConfigMapName(),
+								Name: kmc.GetEtcdConfigMapName(),
 							},
 						},
 					},
@@ -426,15 +394,13 @@ func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, rep
 						Name:            "etcd",
 						Image:           kmc.Spec.Storage.Etcd.Image,
 						ImagePullPolicy: v1.PullIfNotPresent,
-						Command:         []string{"/bin/bash"},
-						Args:            []string{"-c", etcdEntrypointScriptBuf.String()},
+						Command:         []string{"/bin/bash", etcdConfigMountPath + "/" + etcdEntrypointScriptKey},
 						Env: []v1.EnvVar{
 							{Name: "SVC_NAME", Value: kmc.GetEtcdServiceName()},
 							{Name: "ETCDCTL_ENDPOINTS", Value: fmt.Sprintf("https://%s:2379", kmc.GetEtcdServiceName())},
 							{Name: "ETCDCTL_CACERT", Value: "/var/lib/k0s/pki/etcd/ca.crt"},
 							{Name: "ETCDCTL_CERT", Value: "/var/lib/k0s/pki/etcd/server.crt"},
 							{Name: "ETCDCTL_KEY", Value: "/var/lib/k0s/pki/etcd/server.key"},
-							{Name: "ETCD_INITIAL_CLUSTER", Value: initialCluster(kmc, replicas)},
 						},
 						Resources: kmc.Spec.Storage.Etcd.Resources,
 						ReadinessProbe: &v1.Probe{
@@ -463,6 +429,7 @@ func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, rep
 						VolumeMounts: []v1.VolumeMount{
 							{Name: "certs", MountPath: "/var/lib/k0s/pki/etcd/"},
 							{Name: "etcd-data", MountPath: "/var/lib/k0s/etcd"},
+							{Name: "config", MountPath: etcdConfigMountPath, ReadOnly: true},
 						},
 					}},
 				},
@@ -525,7 +492,7 @@ func generateEtcdInitContainers(kmc *km.Cluster, existingSts *apps.StatefulSet) 
 			Name:            "init",
 			Image:           kmc.Spec.Storage.Etcd.Image,
 			ImagePullPolicy: v1.PullIfNotPresent,
-			Command:         []string{"/bin/bash", etcdJoinMountPath + "/" + etcdJoinScriptKey},
+			Command:         []string{"/bin/bash", etcdConfigMountPath + "/" + etcdJoinScriptKey},
 			Env: []v1.EnvVar{
 				{Name: "SVC_NAME", Value: kmc.GetEtcdServiceName()},
 				{Name: "ETCDCTL_API", Value: "3"},
@@ -536,7 +503,7 @@ func generateEtcdInitContainers(kmc *km.Cluster, existingSts *apps.StatefulSet) 
 			VolumeMounts: []v1.VolumeMount{
 				{Name: "certs", MountPath: "/var/lib/k0s/pki/etcd/"},
 				{Name: "etcd-data", MountPath: "/var/lib/k0s/etcd"},
-				{Name: "join", MountPath: etcdJoinMountPath, ReadOnly: true},
+				{Name: "config", MountPath: etcdConfigMountPath, ReadOnly: true},
 			},
 		},
 	}
@@ -578,14 +545,16 @@ func calculateReplicasToApply(desired, current, ready int32, isEtcdBootstrapping
 	return current
 }
 
-const etcdEntrypointScriptTemplate = `
+const etcdEntrypointScriptTemplate = `#!/bin/bash
 
 export ETCD_INITIAL_CLUSTER_STATE="new"
 if [[ -f /var/lib/k0s/etcd/existing ]]; then
   export ETCD_INITIAL_CLUSTER_STATE="existing"
 fi
 
-etcd --name ${HOSTNAME} \
+export ETCD_INITIAL_CLUSTER="{{ .InitialCluster }}"
+
+exec etcd --name ${HOSTNAME} \
   --listen-peer-urls=https://0.0.0.0:2380 \
   --listen-client-urls=https://0.0.0.0:2379 \
   --listen-metrics-urls=http://0.0.0.0:2381 \
@@ -619,7 +588,7 @@ const etcdJoinScript = `#!/bin/bash
 
 set -eu
 
-if [[ "$(cat ` + etcdJoinMountPath + "/" + isEtcdBootstrappingKey + `)" == "true" ]]; then
+if [[ "$(cat ` + etcdConfigMountPath + "/" + isEtcdBootstrappingKey + `)" == "true" ]]; then
     echo "Cluster is being bootstrapped. Skipping join"
     exit 0
 fi

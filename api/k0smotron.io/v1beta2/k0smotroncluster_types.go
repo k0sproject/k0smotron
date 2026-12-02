@@ -802,9 +802,9 @@ func (kmc *Cluster) GetEntrypointConfigMapName() string {
 	return kmc.getObjectName("kmc-entrypoint-%s-config")
 }
 
-// GetEtcdJoinConfigMapName returns the name of the configmap containing the etcd join script and bootstrap state.
-func (kmc *Cluster) GetEtcdJoinConfigMapName() string {
-	return kmc.getObjectName("kmc-etcd-join-%s-config")
+// GetEtcdConfigMapName returns the name of the configmap containing the etcd configuration consumed by each etcd pod.
+func (kmc *Cluster) GetEtcdConfigMapName() string {
+	return kmc.getObjectName("kmc-%s-etcd-config")
 }
 
 // GetMonitoringConfigMapName returns the name of the configmap containing the prometheus

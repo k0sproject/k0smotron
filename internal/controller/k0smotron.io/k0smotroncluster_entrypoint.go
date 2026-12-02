@@ -19,6 +19,7 @@ package k0smotronio
 import (
 	"bytes"
 	"context"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -29,16 +30,18 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
-var entrypointTmpl *template.Template
+var controlPlaneEntrypointTmpl *template.Template
+var etcdEntrypointScriptTmpl *template.Template
 var minVersionWithoutSetcap = version.MustParse("v1.37.1+k0s.0")
 
 func init() {
-	entrypointTmpl = template.Must(template.New("entrypoint.sh").Parse(entrypointTemplate))
+	controlPlaneEntrypointTmpl = template.Must(template.New("entrypoint.sh").Parse(entrypointTemplate))
+	etcdEntrypointScriptTmpl = template.Must(template.New("entrypoint.sh").Parse(etcdEntrypointScriptTemplate))
 }
 
-func (scope *kmcScope) generateEntrypointCM(kmc *km.Cluster) (v1.ConfigMap, error) {
+func (scope *kmcScope) generateControlPlaneEntrypointCM(kmc *km.Cluster) (v1.ConfigMap, error) {
 	var entrypointBuf bytes.Buffer
-	err := entrypointTmpl.Execute(&entrypointBuf, map[string]any{
+	err := controlPlaneEntrypointTmpl.Execute(&entrypointBuf, map[string]any{
 		"KineDataSourceURLPlaceholder": kineDataSourceURLPlaceholder,
 		"NatsTokenPlaceholder":         natsTokenPlaceholder,
 		"K0sControllerArgs":            getControllerFlags(kmc),
@@ -66,11 +69,54 @@ func (scope *kmcScope) generateEntrypointCM(kmc *km.Cluster) (v1.ConfigMap, erro
 	return cm, nil
 }
 
-func (scope *kmcScope) reconcileEntrypointCM(ctx context.Context, kmc *km.Cluster) error {
+func (scope *kmcScope) generateEtcdConfigMap(kmc *km.Cluster, replicas int32, isEtcdBootstrapping bool) (v1.ConfigMap, error) {
+	var etcdEntrypointScriptBuf bytes.Buffer
+	err := etcdEntrypointScriptTmpl.Execute(&etcdEntrypointScriptBuf, struct {
+		Args           []string
+		InitialCluster string
+	}{
+		Args:           kmc.Spec.Storage.Etcd.Args,
+		InitialCluster: initialCluster(kmc, replicas),
+	})
+	if err != nil {
+		return v1.ConfigMap{}, err
+	}
+
+	cm := v1.ConfigMap{
+		Kind:        "ConfigMap",
+		APIVersion:  "v1",
+		Name:        kmc.GetEtcdConfigMapName(),
+		Namespace:   kmc.Namespace,
+		Labels:      kcontrollerutil.LabelsForK0smotronComponent(kmc, kcontrollerutil.ComponentEtcd),
+		Annotations: kcontrollerutil.AnnotationsForK0smotronCluster(kmc),
+		Data: map[string]string{
+			etcdEntrypointScriptKey: etcdEntrypointScriptBuf.String(),
+			etcdJoinScriptKey:       etcdJoinScript,
+			isEtcdBootstrappingKey:  strconv.FormatBool(isEtcdBootstrapping),
+		},
+	}
+
+	_ = kcontrollerutil.SetExternalOwnerReference(kmc, &cm, scope.client.Scheme(), scope.externalOwner)
+	return cm, nil
+}
+
+func (scope *kmcScope) reconcileControlPlaneEntrypoint(ctx context.Context, kmc *km.Cluster) error {
 	logger := log.FromContext(ctx)
 	logger.Info("Reconciling entrypoint configmap")
 
-	cm, err := scope.generateEntrypointCM(kmc)
+	cm, err := scope.generateControlPlaneEntrypointCM(kmc)
+	if err != nil {
+		return err
+	}
+
+	return scope.reconcileResource(ctx, kmc, &cm)
+}
+
+func (scope *kmcScope) reconcileEtcdConfigMap(ctx context.Context, kmc *km.Cluster, replicas int32, isBootstrapping bool) error {
+	logger := log.FromContext(ctx)
+	logger.Info("Reconciling etcd entrypoint configmap")
+
+	cm, err := scope.generateEtcdConfigMap(kmc, replicas, isBootstrapping)
 	if err != nil {
 		return err
 	}
