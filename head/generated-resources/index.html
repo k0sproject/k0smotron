@@ -3940,6 +3940,17 @@ You are not currently viewing the documentation for the current stable release o
 <li><strong>Condition</strong>: Created when <code>spec.storage.type</code> is <code>etcd</code> (default)</li>
 <li><strong>Example</strong>: <code>kmc-docker-test-etcd</code></li>
 </ul>
+<h4 id="etcd-configmap">etcd ConfigMap<a class="headerlink" href="#etcd-configmap" title="Permanent link">#</a></h4>
+<ul>
+<li><strong>Name</strong>: <code>kmc-&lt;cluster-name&gt;-etcd-config</code></li>
+<li><strong>Component</strong>: <code>etcd</code></li>
+<li><strong>Purpose</strong>: Contains the configuration consumed by each etcd pod:
+    - <code>entrypoint.sh</code>: the etcd container entrypoint.
+    - <code>join.sh</code>: the init container script that registers a new member in an existing etcd cluster.
+    - <code>bootstrapping</code>: <code>true</code> while the etcd cluster is being created for the first time, <code>false</code> afterwards.</li>
+<li><strong>Condition</strong>: Created when <code>spec.storage.type</code> is <code>etcd</code> (default)</li>
+<li><strong>Example</strong>: <code>kmc-docker-test-etcd-config</code></li>
+</ul>
 <h4 id="etcd-cronjob-when-defrag-is-enabled">etcd CronJob (when defrag is enabled)<a class="headerlink" href="#etcd-cronjob-when-defrag-is-enabled" title="Permanent link">#</a></h4>
 <ul>
 <li><strong>Name</strong>: <code>kmc-&lt;cluster-name&gt;-defrag</code></li>
