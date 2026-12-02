@@ -102,6 +102,8 @@ func getControllerFlags(kmc *km.Cluster) string {
 		flags = append(flags, "--disable-components=endpoint-reconciler")
 	}
 
+	flags = kcontrollerutil.WithIPv6SingleStackGate(flags, kmc.Spec.K0sConfig)
+
 	return strings.Join(flags, " ")
 }
 
