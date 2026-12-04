@@ -193,6 +193,8 @@ intervals:
   kcp-remediation/wait-machines: ["5m", "10s"]
   workload-recreate-upgrade/wait-cluster: ["10m", "10s"]
   workload-recreate-upgrade/wait-control-plane: ["20m", "10s"]
+  etcd-leader-bench/wait-cluster: ["10m", "10s"]
+  etcd-leader-bench/wait-control-plane: ["60m", "10s"]
   workload-recreate-upgrade/wait-worker-nodes: ["20m", "10s"]
   workload-inplace-upgrade/wait-cluster: ["10m", "10s"]
   workload-inplace-upgrade/wait-control-plane: ["20m", "10s"]
