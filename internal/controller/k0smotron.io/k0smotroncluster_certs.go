@@ -331,6 +331,7 @@ func (scope *kmcScope) ensureEtcdCertificates(ctx context.Context, kmc *km.Clust
 	ns := kmc.GetNamespace()
 	etcdHosts := []string{
 		"127.0.0.1",
+		"::1",
 		"localhost",
 		svc,
 		fmt.Sprintf("%s.%s.svc", svc, ns),
@@ -378,6 +379,7 @@ func (scope *kmcScope) ensureHAProxyCerts(ctx context.Context, kmc *km.Cluster) 
 		"kubernetes.svc." + scope.clusterSettings.clusterDomain,
 		"localhost",
 		"127.0.0.1",
+		"::1",
 		scope.clusterSettings.kubernetesServiceIP,
 	}
 
