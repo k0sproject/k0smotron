@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -285,7 +286,7 @@ spec:
   - %s
   internalTrafficPolicy: Local
   ipFamilies:
-  - IPv4
+  - %s
   ipFamilyPolicy: SingleStack
   ports:
   - name: https
@@ -295,11 +296,18 @@ spec:
   selector:
     app: k0smotron-haproxy
   sessionAffinity: None
-  type: ClusterIP`, scope.clusterSettings.kubernetesServiceIP, scope.clusterSettings.kubernetesServiceIP),
+  type: ClusterIP`, scope.clusterSettings.kubernetesServiceIP, scope.clusterSettings.kubernetesServiceIP, ipFamily(scope.clusterSettings.kubernetesServiceIP)),
 		},
 	}
 
 	return configMap, nil
+}
+
+func ipFamily(ip string) string {
+	if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() == nil {
+		return string(corev1.IPv6Protocol)
+	}
+	return string(corev1.IPv4Protocol)
 }
 
 func (scope *kmcScope) generateKonnectivityIngressConfigMap(kmc *km.Cluster) (corev1.ConfigMap, error) {

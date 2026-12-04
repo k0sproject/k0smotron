@@ -19,6 +19,7 @@ package k0smotronio
 import (
 	"bytes"
 	"context"
+	"net"
 	"strconv"
 	"strings"
 	"text/template"
@@ -27,6 +28,7 @@ import (
 	kcontrollerutil "github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	"github.com/k0sproject/version"
 	v1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
@@ -48,6 +50,7 @@ func (scope *kmcScope) generateControlPlaneEntrypointCM(kmc *km.Cluster) (v1.Con
 		"BindCapNeeded": kmc.Spec.Service.APIPort <= 1024 &&
 			!k0sVersionAtLeast(kmc.Spec.Version, minVersionWithoutSetcap),
 		"UniversalSedInplace": universalSedInplace,
+		"IPv6":                scope.usesIPv6(kmc),
 	})
 	if err != nil {
 		return v1.ConfigMap{}, err
@@ -124,6 +127,19 @@ func (scope *kmcScope) reconcileEtcdConfigMap(ctx context.Context, kmc *km.Clust
 	return scope.reconcileResource(ctx, kmc, &cm)
 }
 
+func (scope *kmcScope) usesIPv6(kmc *km.Cluster) bool {
+	if ip, _, err := net.ParseCIDR(scope.clusterSettings.serviceCIDR); err == nil && ip.To4() == nil {
+		return true
+	}
+
+	if kmc.Spec.K0sConfig != nil {
+		dualStack, _, _ := unstructured.NestedBool(kmc.Spec.K0sConfig.Object, "spec", "network", "dualStack", "enabled")
+		return dualStack
+	}
+
+	return false
+}
+
 func getControllerFlags(kmc *km.Cluster) string {
 	overrideConfig := false
 	overrideDynamicCfg := false
@@ -189,7 +205,11 @@ if [ -n "$K0SMOTRON_NATS_TOKEN" ]; then
       ORDINAL="${HOSTNAME##*-}"
       echo "cluster {"
       echo "  name: ${K0SMOTRON_NATS_STS_NAME}"
+      {{ if .IPv6 -}}
+      echo '  listen: "[::]:6222"'
+      {{- else -}}
       echo "  listen: 0.0.0.0:6222"
+      {{- end }}
       echo "  authorization {"
       echo "    user: nats"
       printf '    password: "%s"\n' "$K0SMOTRON_NATS_TOKEN"

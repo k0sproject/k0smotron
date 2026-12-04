@@ -27,6 +27,7 @@ import (
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -215,6 +216,44 @@ func TestK0sVersionAtLeast(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, k0sVersionAtLeast(tt.version, minVersionWithoutSetcap))
+		})
+	}
+}
+
+func TestNatsClusterListenFollowsIPFamily(t *testing.T) {
+	dualStack := &unstructured.Unstructured{Object: map[string]any{
+		"spec": map[string]any{"network": map[string]any{"dualStack": map[string]any{"enabled": true}}},
+	}}
+
+	tests := []struct {
+		name        string
+		serviceCIDR string
+		k0sConfig   *unstructured.Unstructured
+		want        string
+		notWant     string
+	}{
+		{"IPv4", "10.96.0.0/12", nil, `echo "  listen: 0.0.0.0:6222"`, "[::]"},
+		{"IPv6 single-stack", "fd01::/108", nil, `echo '  listen: "[::]:6222"'`, "0.0.0.0:6222"},
+		{"dual-stack with IPv4 primary", "10.96.0.0/12", dualStack, `echo '  listen: "[::]:6222"'`, "0.0.0.0:6222"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			kmc := &km.Cluster{Name: "test-cluster", Namespace: "default", Spec: km.ClusterSpec{K0sConfig: tc.k0sConfig}}
+
+			scheme := runtime.NewScheme()
+			require.NoError(t, km.AddToScheme(scheme))
+			scope := &kmcScope{
+				client:          fake.NewClientBuilder().WithScheme(scheme).WithObjects(kmc).Build(),
+				clusterSettings: clusterSettings{serviceCIDR: tc.serviceCIDR},
+			}
+
+			cm, err := scope.generateControlPlaneEntrypointCM(kmc)
+			require.NoError(t, err)
+
+			script := cm.Data["k0smotron-entrypoint.sh"]
+			assert.Contains(t, script, tc.want)
+			assert.NotContains(t, script, tc.notWant)
 		})
 	}
 }
