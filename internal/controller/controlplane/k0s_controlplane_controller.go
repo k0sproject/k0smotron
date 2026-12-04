@@ -95,6 +95,7 @@ type machineState struct {
 	isBootstrapUpToDate bool
 	controllerConfig    *bootstrapv2.K0sControllerConfig
 	infraMachine        *unstructured.Unstructured
+	etcdMember          *unstructured.Unstructured
 }
 
 type controlplane struct {
@@ -122,6 +123,7 @@ type controlplane struct {
 	deletingMessage string
 
 	preflightBlockers []string
+	etcdMembers       map[string]*unstructured.Unstructured
 }
 
 // K0sController is responsible for reconciling K0sControlPlane objects.
@@ -829,6 +831,14 @@ func (c *K0sController) retrieveControlPlaneState(ctx context.Context, cluster *
 		return nil, fmt.Errorf("machines collection is nil")
 	}
 
+	var wcClient *kubernetes.Clientset
+	if ptr.Deref(kcp.Status.Initialization.ControlPlaneInitialized, false) {
+		wcClient, err = c.getWorkloadClusterClientset(ctx, cluster)
+		if err != nil {
+			return nil, fmt.Errorf("error getting cluster client set for deletion: %w", err)
+		}
+	}
+
 	deletedMachines := machines.Filter(collections.HasDeletionTimestamp)
 	activeMachines := machines.Filter(collections.ActiveMachines)
 
@@ -836,10 +846,11 @@ func (c *K0sController) retrieveControlPlaneState(ctx context.Context, cluster *
 		upToDateMachines                   = collections.New()
 		controllerConfigs                  = make(map[string]*bootstrapv2.K0sControllerConfig)
 		infraMachines                      = make(map[string]*unstructured.Unstructured)
+		etcdMembers                        = make(map[string]*unstructured.Unstructured)
 		hasMachinesWithOnlyVersionOutdated bool
 	)
 	for _, machine := range activeMachines {
-		machineState, err := c.calculateMachineState(ctx, kcp, machine)
+		machineState, err := c.calculateMachineState(ctx, wcClient, kcp, machine)
 		if err != nil {
 			return nil, fmt.Errorf("error calculating machine state for machine %s: %w", machine.Name, err)
 		}
@@ -863,6 +874,10 @@ func (c *K0sController) retrieveControlPlaneState(ctx context.Context, cluster *
 		if machineState.infraMachine != nil {
 			infraMachines[machine.Name] = machineState.infraMachine
 		}
+
+		if machineState.etcdMember != nil {
+			etcdMembers[machine.Name] = machineState.etcdMember
+		}
 	}
 
 	scope := &controlplane{
@@ -875,6 +890,7 @@ func (c *K0sController) retrieveControlPlaneState(ctx context.Context, cluster *
 		hasMachinesWithOnlyVersionOutdated: hasMachinesWithOnlyVersionOutdated,
 		controllerConfigs:                  controllerConfigs,
 		infraMachines:                      infraMachines,
+		etcdMembers:                        etcdMembers,
 	}
 
 	// A kine cluster has no etcd members to read, so the health stays empty and every
@@ -906,7 +922,7 @@ func (c *K0sController) getReferencedObject(ctx context.Context, ref clusterv1.C
 	return external.GetObjectFromContractVersionedRef(ctx, c.APIReader, ref, namespace)
 }
 
-func (c *K0sController) calculateMachineState(ctx context.Context, kcp *cpv1beta2.K0sControlPlane, m *clusterv1.Machine) (machineState, error) {
+func (c *K0sController) calculateMachineState(ctx context.Context, wcClient *kubernetes.Clientset, kcp *cpv1beta2.K0sControlPlane, m *clusterv1.Machine) (machineState, error) {
 	logger := log.FromContext(ctx, "machine", m.Name)
 
 	uInfraMachine, err := c.getReferencedObject(ctx, m.Spec.InfrastructureRef, m.Namespace)
@@ -933,14 +949,41 @@ func (c *K0sController) calculateMachineState(ctx context.Context, kcp *cpv1beta
 		}
 	}
 
+	var etcdMember *unstructured.Unstructured
+	if wcClient != nil {
+		etcdMember, err = getEtcdMember(ctx, wcClient, m.Name)
+		if err != nil {
+			return machineState{}, fmt.Errorf("failed to get etcd member for machine object %s: %w", m.Name, err)
+		}
+	}
+
 	ms := machineState{
 		isVersionUpToDate:   versionMatches(m, kcp.Spec.Version),
 		isInfraUpToDate:     isInfraMachineUpToDate(uInfraMachine, kcp, m),
 		isBootstrapUpToDate: isBootstrapConfigUpToDate(bootstrapConfig, kcp, m),
 		controllerConfig:    bootstrapConfig,
 		infraMachine:        uInfraMachine,
+		etcdMember:          etcdMember,
 	}
 	return ms, nil
+}
+
+func getEtcdMember(ctx context.Context, clientset *kubernetes.Clientset, name string) (*unstructured.Unstructured, error) {
+	var etcdMember unstructured.Unstructured
+	err := clientset.RESTClient().
+		Get().
+		AbsPath("/apis/etcd.k0sproject.io/v1beta1/etcdmembers/" + name).
+		Do(ctx).
+		Into(&etcdMember)
+
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("error getting etcd member: %w", err)
+	}
+
+	return &etcdMember, nil
 }
 
 // clusterToK0sControlPlane maps a Cluster event onto the control plane it points
