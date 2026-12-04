@@ -78,7 +78,7 @@ spec:
                 type: array
               etcd:
                 default:
-                  image: quay.io/k0sproject/etcd:v3.7.1
+                  image: quay.io/k0sproject/etcd:v3.7.4
                   persistence: {}
                 description: Etcd defines the etcd configuration.
                 properties:
@@ -121,7 +121,7 @@ spec:
                     - schedule
                     type: object
                   image:
-                    default: quay.io/k0sproject/etcd:v3.7.1
+                    default: quay.io/k0sproject/etcd:v3.7.4
                     description: Image defines the etcd image to be deployed.
                     type: string
                   persistence:
@@ -9598,7 +9598,7 @@ spec:
                 properties:
                   etcd:
                     default:
-                      image: quay.io/k0sproject/etcd:v3.7.1
+                      image: quay.io/k0sproject/etcd:v3.7.4
                       persistence: {}
                     description: Etcd defines the etcd storage configuration.
                     properties:
@@ -9645,7 +9645,7 @@ spec:
                         - schedule
                         type: object
                       image:
-                        default: quay.io/k0sproject/etcd:v3.7.1
+                        default: quay.io/k0sproject/etcd:v3.7.4
                         description: Image defines the etcd image to be deployed.
                         type: string
                       persistence:
