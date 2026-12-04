@@ -109,7 +109,7 @@ func InstallReleasedK0smotronOperator(ctx context.Context, kc *kubernetes.Client
 		return err
 	}
 
-	installFileName, err := downloadStandaloneInstall(version)
+	installFileName, err := downloadStandaloneInstall(ctx, version)
 	if err != nil {
 		return err
 	}
@@ -190,7 +190,7 @@ func ParseManifests(data []byte) ([]*unstructured.Unstructured, error) {
 	var resource map[string]any
 	for {
 		err := decoder.Decode(&resource)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return resources, nil
 		} else if err != nil {
 			return nil, err
@@ -302,7 +302,7 @@ func applyResources(ctx context.Context, resources []*unstructured.Unstructured,
 func GetJoinToken(kc *kubernetes.Clientset, rc *rest.Config, name string, namespace string) (string, error) {
 	output, err := kexec.PodExecCmdOutput(context.TODO(), kc, rc, name, namespace, "k0s token create --role=worker")
 	if err != nil {
-		return "", fmt.Errorf("failed to get join token: %s", err)
+		return "", fmt.Errorf("failed to get join token: %w", err)
 	}
 
 	return output, nil
@@ -585,8 +585,8 @@ func WaitForRolloutCompleted(ctx context.Context, kc *kubernetes.Clientset, name
 
 // DeleteCluster deletes the cluster with the given name and namespace by executing the
 // `kubectl delete cluster` command.
-func DeleteCluster(clusterName string) error {
-	out, err := exec.Command("kubectl", "delete", "cluster", clusterName).CombinedOutput()
+func DeleteCluster(ctx context.Context, clusterName string) error {
+	out, err := exec.CommandContext(ctx, "kubectl", "delete", "cluster", clusterName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to delete cluster objects: %s", string(out))
 	}
@@ -616,29 +616,33 @@ func GetControlPlaneMachinesByKcpName(ctx context.Context, kcpName string, names
 	return result, nil
 }
 
-func downloadStandaloneInstall(version string) (string, error) {
+func downloadStandaloneInstall(ctx context.Context, version string) (string, error) {
 	u, err := url.JoinPath("https://docs.k0smotron.io", version, "install-standalone.yaml")
 	if err != nil {
 		return "", err
 	}
 
-	response, err := http.Get(u)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return "", fmt.Errorf("failed to download k0smotron install file: %v", err)
+		return "", fmt.Errorf("failed to create request for k0smotron install file: %w", err)
+	}
+	response, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to download k0smotron install file: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
 	installFile, err := os.Create(filepath.Join(os.TempDir(), "install.yaml"))
 	if err != nil {
-		return "", fmt.Errorf("failed to create k0smotron install file: %v", err)
+		return "", fmt.Errorf("failed to create k0smotron install file: %w", err)
 	}
 	_, err = io.Copy(installFile, response.Body)
 	if err != nil {
 		_ = installFile.Close()
-		return "", fmt.Errorf("failed to save k0smotron install file: %v", err)
+		return "", fmt.Errorf("failed to save k0smotron install file: %w", err)
 	}
 	if err := installFile.Close(); err != nil {
-		return "", fmt.Errorf("failed to save k0smotron install file: %v", err)
+		return "", fmt.Errorf("failed to save k0smotron install file: %w", err)
 	}
 	return installFile.Name(), nil
 }
