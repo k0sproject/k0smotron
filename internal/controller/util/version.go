@@ -28,6 +28,9 @@ func NormalizeK0sVersion(version string) string {
 	}
 
 	version = strings.Replace(version, "-k0s.", "+k0s.", 1)
+	if strings.HasSuffix(version, "+k0s") {
+		version += ".0"
+	}
 	if !strings.Contains(version, "+k0s.") {
 		version += "+" + DefaultK0sVersionSuffix
 	}
