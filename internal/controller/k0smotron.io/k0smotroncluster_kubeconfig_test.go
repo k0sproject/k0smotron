@@ -92,3 +92,38 @@ func TestRewriteKubeconfigNames(t *testing.T) {
 		t.Fatalf("kubeconfig mismatch:\nGot:\n%s\nWant:\n%s", string(gotBytes), string(wantBytes))
 	}
 }
+
+func TestRewriteKubeconfigValues_ingressServerBracketsIPv6(t *testing.T) {
+	tests := []struct {
+		apiHost string
+		want    string
+	}{
+		{"api.example.com", "https://api.example.com:443"},
+		{"fd00::1", "https://[fd00::1]:443"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.apiHost, func(t *testing.T) {
+			kmc := &v1beta2.Cluster{
+				Name:      "wl1",
+				Namespace: "default",
+				Spec:      v1beta2.ClusterSpec{Ingress: &v1beta2.IngressSpec{APIHost: tc.apiHost, Port: 443}},
+			}
+
+			out, err := rewriteKubeconfigValues(sampleKubeconfig, kmc)
+			if err != nil {
+				t.Fatalf("rewriteKubeconfigValues returned error: %v", err)
+			}
+
+			cfg, err := clientcmd.Load([]byte(out))
+			if err != nil {
+				t.Fatalf("failed to load processed kubeconfig: %v", err)
+			}
+			for name, cluster := range cfg.Clusters {
+				if cluster.Server != tc.want {
+					t.Errorf("cluster %s server = %q, want %q", name, cluster.Server, tc.want)
+				}
+			}
+		})
+	}
+}

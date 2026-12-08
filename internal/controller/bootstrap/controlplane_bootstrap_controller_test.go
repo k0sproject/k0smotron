@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
+	kutil "github.com/k0sproject/k0smotron/v2/internal/util"
 	"github.com/k0sproject/version"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -368,6 +369,54 @@ func TestFindFirstControllerIPWaitsWithAnError(t *testing.T) {
 
 	require.ErrorIs(t, err, errInitialControllerMachineNotInitialize)
 	require.Empty(t, host)
+}
+
+func Test_findFirstControllerIP_joinURL(t *testing.T) {
+	tests := []struct {
+		name      string
+		addresses clusterv1.MachineAddresses
+		wantIP    string
+		wantURL   string
+	}{
+		{
+			name:      "internal IPv4",
+			addresses: clusterv1.MachineAddresses{{Type: clusterv1.MachineInternalIP, Address: "10.0.0.5"}},
+			wantIP:    "10.0.0.5",
+			wantURL:   "https://10.0.0.5:6443",
+		},
+		{
+			name:      "internal IPv6",
+			addresses: clusterv1.MachineAddresses{{Type: clusterv1.MachineInternalIP, Address: "fd00::10"}},
+			wantIP:    "fd00::10",
+			wantURL:   "https://[fd00::10]:6443",
+		},
+		{
+			name:      "external IPv6",
+			addresses: clusterv1.MachineAddresses{{Type: clusterv1.MachineExternalIP, Address: "2001:db8::10"}},
+			wantIP:    "2001:db8::10",
+			wantURL:   "https://[2001:db8::10]:6443",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			scope := &ControllerScope{
+				Config: &bootstrapv2.K0sControllerConfig{Name: "cp-1"},
+				machines: collections.FromMachines(
+					&clusterv1.Machine{
+						Name:   "cp-0",
+						Status: clusterv1.MachineStatus{Phase: string(clusterv1.MachinePhaseRunning), Addresses: tc.addresses},
+					},
+				),
+			}
+
+			got, err := (&ControlPlaneController{}).findFirstControllerIP(context.Background(), scope)
+			require.NoError(t, err)
+
+			require.Equal(t, tc.wantIP, got, "the address must not be bracketed")
+			require.Equal(t, tc.wantURL, kutil.HostPortURL("https", got, "6443"))
+		})
+	}
 }
 
 // TestGetFirstRunningMachineIsDeterministic covers the join target being picked by a real
