@@ -324,6 +324,12 @@ var ingressCompatibleVersions = []*version.Version{
 	version.MustParse("v1.34.1+k0s.0"),
 }
 
+// coreVersion returns the version without prerelease and metadata (eg v1.2.3 from v1.2.3-rc1+k0s.0).
+func coreVersion(v *version.Version) *version.Version {
+	seg := v.Segments()
+	return version.MustParse(fmt.Sprintf("v%d.%d.%d", seg[0], seg[1], seg[2]))
+}
+
 // Validate checks if the ingress controller is compatible with the given k0s version
 func (i *IngressSpec) Validate(clusterVersion string) (admission.Warnings, error) {
 	warnings := admission.Warnings{}
@@ -334,7 +340,7 @@ func (i *IngressSpec) Validate(clusterVersion string) (admission.Warnings, error
 
 	for _, iv := range ingressCompatibleVersions {
 		if v.Segments()[1] == iv.Segments()[1] {
-			if v.Core().LessThan(iv.Core()) {
+			if coreVersion(v).LessThan(coreVersion(iv)) {
 				return warnings, fmt.Errorf("ingress controller is not supported with k0s version %s, minimum supported version for ingress is %s", clusterVersion, iv.String())
 			}
 		}
@@ -412,7 +418,7 @@ func (c *ClusterSpec) HasNativeIngressKonnectivity() bool {
 	if err != nil {
 		return false
 	}
-	return !v.Core().LessThan(nativeKonnectivityMinVersion.Core())
+	return !coreVersion(v).LessThan(coreVersion(nativeKonnectivityMinVersion))
 }
 
 // GetConditions returns the conditions of the Cluster status.
