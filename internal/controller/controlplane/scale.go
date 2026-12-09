@@ -295,18 +295,37 @@ func calculateMaxSurge(scope *controlplane) int {
 	return int(scope.kcp.Spec.Replicas) + 1
 }
 
-// oldestInFullestFailureDomain picks the oldest candidate from the failure domain
+// selectOptimalEtcdMemberToDelete selects the optimal etcd member to delete from the eligible machines. It prefers followers over the leader in order to
+// provoke the least leader elections during the scale down process. Removing the leader as the last resort minimizes disruption to the cluster caused by
+// leader changes.
+func selectOptimalEtcdMemberToDelete(scope *controlplane, eligible collections.Machines) *clusterv1.Machine {
+	// Choose a follower first.
+	for _, m := range eligible.UnsortedList() {
+		if etcdMember, ok := scope.etcdMembers[m.Name]; ok {
+			isLeader, found, err := unstructured.NestedBool(etcdMember.Object, "status", "isLeader")
+			if !isLeader && found && err == nil {
+				return m
+			}
+		}
+	}
+
+	// Once followers have been removed first, we proceed to delete the leader. At this point, only leader member is present.
+	// Picking the oldest one in case we retrieve not up-to-date etcd members reporting more than one leader.
+	return eligible.Oldest()
+}
+
+// machinesInFullestFailureDomain narrows the candidates to the ones in the failure domain
 // holding the most machines, so a scale down does not unbalance the spread.
-func oldestInFullestFailureDomain(ctx context.Context, scope *controlplane, candidates collections.Machines) *clusterv1.Machine {
+func machinesInFullestFailureDomain(ctx context.Context, scope *controlplane, candidates collections.Machines) collections.Machines {
 	allMachines := collections.FromMachines(append(scope.activeMachines.UnsortedList(), scope.deletedMachines.UnsortedList()...)...)
 
 	if fd := failuredomains.PickMost(ctx, filterControlPlaneFailureDomains(*scope.cluster), allMachines, candidates); fd != "" {
 		if inDomain := candidates.Filter(collections.InFailureDomains(fd)); inDomain.Len() > 0 {
-			return inDomain.Oldest()
+			return inDomain
 		}
 	}
 
-	return candidates.Oldest()
+	return candidates
 }
 
 // annotatedForDeletion returns the machines an operator has marked for removal with the
@@ -434,7 +453,9 @@ func selectMachineToDelete(ctx context.Context, scope *controlplane) (*clusterv1
 		eligible, reason = scope.activeMachines, "excess"
 	}
 
-	return oldestInFullestFailureDomain(ctx, scope, eligible), reason
+	eligible = machinesInFullestFailureDomain(ctx, scope, eligible)
+
+	return selectOptimalEtcdMemberToDelete(scope, eligible), reason
 }
 
 // preflightChecks performs necessary checks before updating the control plane, ensuring that the cluster is in a healthy state and ready
@@ -575,6 +596,11 @@ func (c *K0sController) reconcileMachineDeletions(ctx context.Context, scope *co
 
 	if len(errs) > 0 {
 		return ctrl.Result{}, kerrors.NewAggregate(errs)
+	}
+
+	if len(scope.deletedMachines) > 0 {
+		// Wait until deleting machines are gone before any scale operation.
+		return ctrl.Result{RequeueAfter: 10 * time.Second, Requeue: true}, nil
 	}
 
 	return ctrl.Result{}, nil

@@ -1,0 +1,73 @@
+name: etcd leader benchmark
+
+# Compares how disruptive control plane rollouts are for etcd between the PR base and the PR head,
+# on Docker (CAPD). Needs no secrets. See hack/etcd-leader-bench.sh.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/etcd-leader-bench.yml
+      - e2e/etcd_leader_bench_test.go
+      - hack/etcd-leader-bench.sh
+  workflow_dispatch:
+    inputs:
+      base-ref:
+        description: Ref the controller image of the base variant is built from
+        required: false
+        default: origin/main
+        type: string
+      runs:
+        description: Runs per variant
+        required: false
+        default: "3"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etcd-leader-bench-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: "bench :: worst-case=${{ matrix.worst-case }}"
+    runs-on: oracle-vm-16cpu-64gb-x86-64
+    timeout-minutes: 600
+    strategy:
+      fail-fast: false
+      matrix:
+        worst-case: ["false", "true"]
+    steps:
+      - name: Check out code into the Go module directory
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the script builds the base ref from a worktree
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Run benchmark
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || inputs.base-ref }}
+          RUNS: ${{ inputs.runs || '3' }}
+          WORST_CASE: ${{ matrix.worst-case }}
+          OUT: ${{ github.workspace }}/_artifacts/etcd-bench
+        run: |
+          hack/etcd-leader-bench.sh "$BASE_REF" HEAD | tee bench.log
+          {
+            echo "### worst-case=$WORST_CASE"
+            echo '```'
+            sed -n '/^base=/,$p' bench.log
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Archive results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: etcd-bench-worst-case-${{ matrix.worst-case }}
+          path: _artifacts/etcd-bench
+          if-no-files-found: ignore

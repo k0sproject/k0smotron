@@ -105,7 +105,7 @@ func validateEtcdVersionUpgrade(oldImage, newImage string) (admission.Warnings, 
 		return nil, nil
 	}
 
-	if newV.Core().Segments()[1]-oldV.Core().Segments()[1] > 1 {
+	if newV.Segments()[1]-oldV.Segments()[1] > 1 {
 		return nil, fmt.Errorf("upgrading etcd image from %q to %q is not allowed: etcd does not support skipping a minor "+
 			"version when upgrading, please upgrade to an intermediate version first", oldImage, newImage)
 	}

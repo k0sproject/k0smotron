@@ -186,6 +186,9 @@ generate-aws-e2e-templates: $(KUSTOMIZE)
 	$(KUSTOMIZE) build $(AWS_TEMPLATES)/cluster-template-ignition-fedora --load-restrictor LoadRestrictionsNone > $(AWS_TEMPLATES)/cluster-template-ignition-fedora.yaml
 	$(KUSTOMIZE) build $(AWS_TEMPLATES)/cluster-template-ignition-flatcar --load-restrictor LoadRestrictionsNone > $(AWS_TEMPLATES)/cluster-template-ignition-flatcar.yaml
 
+# TestEtcdLeaderBench rolls out a 5 replica control plane several times, far longer than the other tests.
+E2E_TIMEOUT ?= $(if $(filter TestEtcdLeaderBench,$(TEST_NAME)),300m,30m)
+
 e2e: generate-e2e-templates-main generate-aws-e2e-templates
 	set +x;
 	PATH="${LOCALBIN}:${PATH}" go test -v -tags e2e -run '$(TEST_NAME)' ./e2e  \
@@ -193,7 +196,7 @@ e2e: generate-e2e-templates-main generate-aws-e2e-templates
 	    -config="$(E2E_CONF_FILE)" \
 	    -skip-resource-cleanup=$(SKIP_RESOURCE_CLEANUP) \
 		-flavor="$(FLAVOR)" \
-		-timeout=30m
+		-timeout=$(E2E_TIMEOUT)
 
 e2e-aws:
 	@[ -n "$$AWS_ACCESS_KEY_ID" ] || (echo "AWS_ACCESS_KEY_ID not defined"; exit 1)
