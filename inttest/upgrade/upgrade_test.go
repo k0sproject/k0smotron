@@ -70,7 +70,7 @@ func (s *UpgradeSuite) TestK0smotronUpgrade() {
 	s.Require().NoError(err)
 
 	err = s.WaitForNodeReady(s.WorkerNode(0), kc)
-	s.NoError(err)
+	s.Require().NoError(err)
 
 	version := os.Getenv("K0SMOTRON_UPGRADE_FROM_VERSION")
 	s.Require().NotEmpty(version, "K0SMOTRON_UPGRADE_FROM_VERSION must be set")

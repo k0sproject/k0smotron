@@ -21,6 +21,9 @@ linters:
     - errchkjson
     - exhaustive
     - errcheck
+    - errorlint
+    - testifylint
+    - noctx
   settings:
     forbidigo:
       analyze-types: false
