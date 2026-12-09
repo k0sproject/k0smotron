@@ -19,6 +19,8 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net"
+	"strconv"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
@@ -217,8 +219,8 @@ data:
 
     backend kubeapi_back
         mode tcp
-        server kube_api %s:%d ssl verify required ca-file /etc/haproxy/certs/ca.crt sni str(%s)
-`, kmc.Spec.Ingress.APIHost, kmc.Spec.Ingress.Port, kmc.Spec.Ingress.APIHost),
+        server kube_api %s ssl verify required ca-file /etc/haproxy/certs/ca.crt sni str(%s)
+`, net.JoinHostPort(kmc.Spec.Ingress.APIHost, strconv.FormatInt(kmc.Spec.Ingress.Port, 10)), kmc.Spec.Ingress.APIHost),
 			"2_haproxy-ds.yaml": `apiVersion: apps/v1
 kind: DaemonSet
 metadata:

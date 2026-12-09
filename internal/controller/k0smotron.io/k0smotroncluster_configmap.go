@@ -183,6 +183,7 @@ func genSANs(kmc *km.Cluster, c client.Client) ([]string, error) {
 		if kmc.Spec.Ingress.APIHost != "" {
 			// Always add localhost to SANs if APIHost is set, as we create a local proxy to the API server
 			sans = append(sans, "127.0.0.1")
+			sans = append(sans, "::1")
 			sans = append(sans, "localhost")
 			sans = append(sans, kmc.Spec.Ingress.APIHost)
 		}
