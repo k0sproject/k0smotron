@@ -457,6 +457,7 @@ func (c *ControlPlaneController) generateBootstrapDataForController(ctx context.
 			Content:     string(k0sConfigBytes),
 		})
 		scope.installArgs = append(scope.installArgs, "--config", k0sConfigPath)
+		scope.installArgs = util.WithIPv6SingleStackGate(scope.installArgs, scope.Config.Spec.K0s)
 	}
 
 	if mayInitControlPlane(scope) && scope.machines.Oldest().Name == scope.Config.Name {
