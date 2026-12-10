@@ -9,6 +9,10 @@ on:
       flavor:
         required: false
         type: string
+      ip-family:
+        required: false
+        type: string
+        default: IPv4
 
 jobs:
   e2e:
@@ -33,6 +37,8 @@ jobs:
           docker load -i k0smotron-image-bundle.tar
 
       - name: Run e2e test
+        env:
+          IP_FAMILY: ${{ inputs.ip-family }}
         run: |
           make e2e TEST_NAME="${{ inputs.test-name }}" FLAVOR="${{ inputs.flavor }}"
 
