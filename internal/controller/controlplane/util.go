@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net"
 
 	"github.com/imdario/mergo"
 	v1 "k8s.io/api/core/v1"
@@ -163,15 +164,38 @@ func (c *K0sController) getWorkloadClusterClientset(ctx context.Context, cluster
 }
 
 func enrichK0sConfigWithClusterData(cluster *clusterv1.Cluster, k0sConfig *unstructured.Unstructured) (*unstructured.Unstructured, error) {
-	clusterNetworkValues := make(map[string]any)
-	podCIDRBlocks := cluster.Spec.ClusterNetwork.Pods.String()
-	if podCIDRBlocks != "" {
-		clusterNetworkValues["podCIDR"] = podCIDRBlocks
+	podV4, podV6, err := splitCIDRsByFamily(cluster.Spec.ClusterNetwork.Pods.CIDRBlocks)
+	if err != nil {
+		return nil, fmt.Errorf("invalid pods CIDR: %w", err)
+	}
+	serviceV4, serviceV6, err := splitCIDRsByFamily(cluster.Spec.ClusterNetwork.Services.CIDRBlocks)
+	if err != nil {
+		return nil, fmt.Errorf("invalid services CIDR: %w", err)
 	}
 
-	serviceCIDRBlocks := cluster.Spec.ClusterNetwork.Services.String()
-	if serviceCIDRBlocks != "" {
-		clusterNetworkValues["serviceCIDR"] = serviceCIDRBlocks
+	clusterNetworkValues := make(map[string]any)
+	setIfNotEmpty := func(m map[string]any, key, value string) {
+		if value != "" {
+			m[key] = value
+		}
+	}
+
+	hasV4 := podV4 != "" || serviceV4 != ""
+	hasV6 := podV6 != "" || serviceV6 != ""
+	switch {
+	case hasV4 && hasV6:
+		setIfNotEmpty(clusterNetworkValues, "podCIDR", podV4)
+		setIfNotEmpty(clusterNetworkValues, "serviceCIDR", serviceV4)
+		dualStack := map[string]any{"enabled": true}
+		setIfNotEmpty(dualStack, "IPv6podCIDR", podV6)
+		setIfNotEmpty(dualStack, "IPv6serviceCIDR", serviceV6)
+		clusterNetworkValues["dualStack"] = dualStack
+	case hasV6:
+		setIfNotEmpty(clusterNetworkValues, "podCIDR", podV6)
+		setIfNotEmpty(clusterNetworkValues, "serviceCIDR", serviceV6)
+	default:
+		setIfNotEmpty(clusterNetworkValues, "podCIDR", podV4)
+		setIfNotEmpty(clusterNetworkValues, "serviceCIDR", serviceV4)
 	}
 	if cluster.Spec.ClusterNetwork.ServiceDomain != "" {
 		clusterNetworkValues["clusterDomain"] = cluster.Spec.ClusterNetwork.ServiceDomain
@@ -193,8 +217,34 @@ func enrichK0sConfigWithClusterData(cluster *clusterv1.Cluster, k0sConfig *unstr
 		},
 	}
 
-	err := mergo.Merge(&k0sConfig.Object, clusterValues)
+	err = mergo.Merge(&k0sConfig.Object, clusterValues)
 	return k0sConfig, err
+}
+
+func splitCIDRsByFamily(cidrs []string) (v4, v6 string, err error) {
+	set := func(dst *string, cidr string) error {
+		if *dst != "" {
+			return fmt.Errorf("multiple CIDRs of the same address family: %s and %s", *dst, cidr)
+		}
+		*dst = cidr
+		return nil
+	}
+
+	for _, cidr := range cidrs {
+		ip, _, err := net.ParseCIDR(cidr)
+		if err != nil {
+			return "", "", err
+		}
+		if ip.To4() != nil {
+			err = set(&v4, cidr)
+		} else {
+			err = set(&v6, cidr)
+		}
+		if err != nil {
+			return "", "", err
+		}
+	}
+	return v4, v6, nil
 }
 
 func controlPlaneCommonLabelsForCluster(kcp *cpv1beta2.K0sControlPlane, clusterName string) map[string]string {

@@ -27,6 +27,7 @@ import (
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -56,6 +57,13 @@ func TestGetControllerFlags(t *testing.T) {
 			"Override dynamic config",
 			km.Cluster{Spec: km.ClusterSpec{ControlPlaneFlags: []string{"--enable-dynamic-config=false"}}},
 			"--enable-dynamic-config=false --config=/etc/k0s/k0s.yaml",
+		},
+		{
+			"IPv6 single-stack enables the feature gate",
+			km.Cluster{Spec: km.ClusterSpec{K0sConfig: &unstructured.Unstructured{Object: map[string]any{
+				"spec": map[string]any{"network": map[string]any{"podCIDR": "fd00::/108", "serviceCIDR": "fd01::/108"}},
+			}}}},
+			"--config=/etc/k0s/k0s.yaml --enable-dynamic-config --feature-gates=IPv6SingleStack=true",
 		},
 		{
 			"Override config path",
