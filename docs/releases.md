@@ -33,7 +33,8 @@ Just as k0s follows the Kubernetes release cycle, k0smotron follows the Cluster 
 ### Supported releases
 
 - A k0smotron minor is supported until the Cluster API minor it is built on
-  reaches end of life.
+  reaches end of life. If that happens before k0smotron ships its minor for the
+  next Cluster API release, support continues until that minor ships.
 - While that Cluster API minor is in standard support, the k0smotron minor gets
   bug fixes and security fixes.
 - Once that Cluster API minor is in maintenance mode, the k0smotron minor gets
@@ -79,3 +80,10 @@ k0smotron uses [semantic versioning](https://semver.org/): `vMAJOR.MINOR.PATCH`.
 
 The Cluster API contract of each minor is also listed in
 [`metadata.yaml`](https://github.com/k0sproject/k0smotron/blob/main/metadata.yaml).
+
+### Transition to the Cluster API release cycle
+
+k0smotron v2.3 is built on Cluster API v1.13. To align with the Cluster API
+cycle, k0smotron v2.4 is built on Cluster API v1.15, skipping v1.14. Until
+k0smotron v2.6 ships, there are two supported minors instead of three: v2.3 and
+v2.4, then v2.4 and v2.5.
