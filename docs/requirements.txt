@@ -25,7 +25,7 @@ pyyaml_env_tag==1.1
 regex==2026.12.6
 requests==2.34.2
 six==1.17.0
-termcolor==3.3.0
+termcolor==3.4.0
 urllib3==2.8.0
 verspec==0.2.1
 watchdog==7.1.1
