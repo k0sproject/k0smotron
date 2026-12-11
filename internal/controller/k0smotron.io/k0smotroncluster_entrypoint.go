@@ -69,14 +69,16 @@ func (scope *kmcScope) generateControlPlaneEntrypointCM(kmc *km.Cluster) (v1.Con
 	return cm, nil
 }
 
-func (scope *kmcScope) generateEtcdConfigMap(kmc *km.Cluster, replicas int32, isEtcdBootstrapping bool) (v1.ConfigMap, error) {
+func (scope *kmcScope) generateEtcdConfigMap(kmc *km.Cluster, replicas int32, isEtcdBootstrapping bool, ipFamily v1.IPFamily) (v1.ConfigMap, error) {
 	var etcdEntrypointScriptBuf bytes.Buffer
 	err := etcdEntrypointScriptTmpl.Execute(&etcdEntrypointScriptBuf, struct {
 		Args           []string
 		InitialCluster string
+		ListenHost     string
 	}{
 		Args:           kmc.Spec.Storage.Etcd.Args,
 		InitialCluster: initialCluster(kmc, replicas),
+		ListenHost:     etcdListenHost(ipFamily),
 	})
 	if err != nil {
 		return v1.ConfigMap{}, err
@@ -112,11 +114,11 @@ func (scope *kmcScope) reconcileControlPlaneEntrypoint(ctx context.Context, kmc 
 	return scope.reconcileResource(ctx, kmc, &cm)
 }
 
-func (scope *kmcScope) reconcileEtcdConfigMap(ctx context.Context, kmc *km.Cluster, replicas int32, isBootstrapping bool) error {
+func (scope *kmcScope) reconcileEtcdConfigMap(ctx context.Context, kmc *km.Cluster, replicas int32, isBootstrapping bool, ipFamily v1.IPFamily) error {
 	logger := log.FromContext(ctx)
 	logger.Info("Reconciling etcd entrypoint configmap")
 
-	cm, err := scope.generateEtcdConfigMap(kmc, replicas, isBootstrapping)
+	cm, err := scope.generateEtcdConfigMap(kmc, replicas, isBootstrapping, ipFamily)
 	if err != nil {
 		return err
 	}
