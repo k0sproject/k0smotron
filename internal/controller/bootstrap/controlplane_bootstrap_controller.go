@@ -453,7 +453,7 @@ func (c *ControlPlaneController) generateBootstrapDataForController(ctx context.
 		k0sConfigPath := scope.Config.Spec.GetK0sConfigPath()
 		files = append(files, provisioner.File{
 			Path:        k0sConfigPath,
-			Permissions: "0644",
+			Permissions: "0600",
 			Content:     string(k0sConfigBytes),
 		})
 		scope.installArgs = append(scope.installArgs, "--config", k0sConfigPath)
