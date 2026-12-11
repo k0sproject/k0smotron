@@ -159,6 +159,13 @@ func setupMothership() error {
 		e2eConfig.Variables["K0SMOTRON_FEATURE_GATES"] = "InPlaceUpdates=true"
 	}
 
+	// IP_FAMILY can be overridden via env (the e2e config prefers env over file values).
+	// Switch the workload network with it so templates stay family-agnostic.
+	if e2eConfig.MustGetVariable(IPFamily) == "IPv6" {
+		e2eConfig.Variables["POD_CIDR"] = "fd00::/108"
+		e2eConfig.Variables["SERVICE_CIDR"] = "fd01::/108"
+	}
+
 	if clusterctlConfig == "" {
 		clusterctlConfigPath = clusterctl.CreateRepository(ctx, clusterctl.CreateRepositoryInput{
 			E2EConfig:        e2eConfig,

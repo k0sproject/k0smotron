@@ -21,8 +21,10 @@ package e2e
 import (
 	"bytes"
 	"fmt"
+	"net/netip"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,7 +106,7 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 			ClusterctlVariables: map[string]string{
 				"CLUSTER_NAME": workloadClusterName,
 				"NAMESPACE":    workloadClusterNamespace,
-				"KIND_IP":      kindIP,
+				"KIND_HOST":    ipDNSName(kindIP),
 				"HAPROXY_PORT": "32143", // HAProxy svc NodePort for HTTPS
 			},
 		})
@@ -180,12 +182,16 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 		t.Logf("Konnectivity agent logs:\n%s", out)
 		require.Contains(t, out, "successfully connected to new proxy server")
 
+		// The kubernetes Service VIP is the first address of the service CIDR.
+		svcCIDR := netip.MustParsePrefix(e2eConfig.MustGetVariable("SERVICE_CIDR"))
+		healthzURL := "https://" + netip.AddrPortFrom(svcCIDR.Addr().Next(), 443).String() + "/healthz"
+
 		for _, m := range machineList.Items {
 			var (
 				stdout bytes.Buffer
 				stderr bytes.Buffer
 			)
-			cmd := exec.CommandContext(ctx, "docker", "exec", m.Name, "curl", "https://10.128.0.1/healthz", "--cacert", "/etc/haproxy/certs/ca.crt")
+			cmd := exec.CommandContext(ctx, "docker", "exec", m.Name, "curl", healthzURL, "--cacert", "/etc/haproxy/certs/ca.crt")
 			cmd.Stdout = &stdout
 			cmd.Stderr = &stderr
 			err = cmd.Run()
@@ -217,6 +223,15 @@ func detectKindIP(t *testing.T) string {
 
 	require.Fail(t, "Failed to detect kind IP")
 	return ""
+}
+
+// ipDNSName returns a wildcard DNS name resolving to ip. nip.io can't encode IPv6,
+// sslip.io can, with ':' replaced by '-'.
+func ipDNSName(ip string) string {
+	if strings.Contains(ip, ":") {
+		return strings.ReplaceAll(ip, ":", "-") + ".sslip.io"
+	}
+	return ip + ".nip.io"
 }
 
 func installHAProxyIngress(t *testing.T, bootstrapClusterProxy capiframework.ClusterProxy) {

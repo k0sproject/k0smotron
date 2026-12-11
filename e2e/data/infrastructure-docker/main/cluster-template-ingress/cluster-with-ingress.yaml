@@ -8,11 +8,11 @@ spec:
   clusterNetwork:
     pods:
       cidrBlocks:
-        - 192.168.0.0/16
+        - ${POD_CIDR}
     serviceDomain: cluster.local
     services:
       cidrBlocks:
-        - 10.128.0.0/12
+        - ${SERVICE_CIDR}
   controlPlaneRef:
     apiVersion: controlplane.cluster.x-k8s.io/v1beta1
     kind: K0smotronControlPlane
@@ -31,8 +31,8 @@ spec:
   service:
     type: NodePort
   ingress:
-    apiHost: kube-api.${KIND_IP}.nip.io
-    konnectivityHost: konnectivity.${KIND_IP}.nip.io
+    apiHost: kube-api.${KIND_HOST}
+    konnectivityHost: konnectivity.${KIND_HOST}
     port: ${HAPROXY_PORT}
     annotations:
       haproxy.org/ssl-passthrough: "true"
