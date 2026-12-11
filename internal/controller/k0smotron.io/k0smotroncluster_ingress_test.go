@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
@@ -233,5 +234,30 @@ func TestHasNativeIngressKonnectivity(t *testing.T) {
 	for _, tc := range cases {
 		spec := km.ClusterSpec{Version: tc.version}
 		assert.Equal(t, tc.native, spec.HasNativeIngressKonnectivity(), "version: %q", tc.version)
+	}
+}
+
+func TestKubernetesServiceIPFamilyFollowsServiceIP(t *testing.T) {
+	tests := []struct {
+		name string
+		ip   string
+		want string
+	}{
+		{"IPv4", "10.96.0.1", "ipFamilies:\n  - IPv4\n  ipFamilyPolicy: SingleStack"},
+		{"IPv6", "fd01::1", "ipFamilies:\n  - IPv6\n  ipFamilyPolicy: SingleStack"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			scope := &kmcScope{clusterSettings: clusterSettings{kubernetesServiceIP: tc.ip}}
+			kmc := &km.Cluster{Name: "kmc", Namespace: "default", Spec: km.ClusterSpec{Ingress: &km.IngressSpec{APIHost: "api.example.com", Port: 443}}}
+
+			cm, err := scope.generateIngressManifestsConfigMap(kmc)
+			require.NoError(t, err)
+
+			svc := cm.Data["3_kube-service.yaml"]
+			assert.Contains(t, svc, "clusterIP: "+tc.ip)
+			assert.Contains(t, svc, tc.want)
+		})
 	}
 }
