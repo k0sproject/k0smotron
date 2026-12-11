@@ -132,6 +132,89 @@ func TestK0sConfigEnrichment(t *testing.T) {
 	}
 }
 
+func TestK0sConfigEnrichmentIPFamilies(t *testing.T) {
+	newCluster := func(pods, services []string) *clusterv1.Cluster {
+		return &clusterv1.Cluster{Spec: clusterv1.ClusterSpec{ClusterNetwork: clusterv1.ClusterNetwork{
+			Pods:     clusterv1.NetworkRanges{CIDRBlocks: pods},
+			Services: clusterv1.NetworkRanges{CIDRBlocks: services},
+		}}}
+	}
+
+	tests := []struct {
+		name    string
+		cluster *clusterv1.Cluster
+		want    map[string]any
+	}{
+		{
+			name:    "IPv4",
+			cluster: newCluster([]string{"10.244.0.0/16"}, []string{"10.96.0.0/12"}),
+			want:    map[string]any{"podCIDR": "10.244.0.0/16", "serviceCIDR": "10.96.0.0/12"},
+		},
+		{
+			name:    "dual-stack keeps IPv4 as primary and moves IPv6 to dualStack",
+			cluster: newCluster([]string{"10.244.0.0/16", "fd00::/108"}, []string{"10.96.0.0/12", "fd01::/108"}),
+			want: map[string]any{
+				"podCIDR":     "10.244.0.0/16",
+				"serviceCIDR": "10.96.0.0/12",
+				"dualStack": map[string]any{
+					"enabled":         true,
+					"IPv6podCIDR":     "fd00::/108",
+					"IPv6serviceCIDR": "fd01::/108",
+				},
+			},
+		},
+		{
+			name:    "dual-stack is detected regardless of the order of the CIDRs",
+			cluster: newCluster([]string{"fd00::/108", "10.244.0.0/16"}, []string{"fd01::/108", "10.96.0.0/12"}),
+			want: map[string]any{
+				"podCIDR":     "10.244.0.0/16",
+				"serviceCIDR": "10.96.0.0/12",
+				"dualStack": map[string]any{
+					"enabled":         true,
+					"IPv6podCIDR":     "fd00::/108",
+					"IPv6serviceCIDR": "fd01::/108",
+				},
+			},
+		},
+		{
+			name:    "IPv6 single-stack",
+			cluster: newCluster([]string{"fd00::/108"}, []string{"fd01::/108"}),
+			want:    map[string]any{"podCIDR": "fd00::/108", "serviceCIDR": "fd01::/108"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			actual, err := enrichK0sConfigWithClusterData(tc.cluster, nil)
+			require.NoError(t, err)
+
+			network, _, err := unstructured.NestedMap(actual.Object, "spec", "network")
+			require.NoError(t, err)
+			require.Equal(t, tc.want, network)
+
+			for _, key := range []string{"podCIDR", "serviceCIDR"} {
+				require.NotContains(t, network[key], ",", "k0s rejects comma separated CIDRs in %s", key)
+			}
+		})
+	}
+
+	t.Run("invalid CIDR", func(t *testing.T) {
+		_, err := enrichK0sConfigWithClusterData(newCluster([]string{"not-a-cidr"}, nil), nil)
+		require.Error(t, err)
+	})
+
+	t.Run("multiple CIDRs of the same family are rejected", func(t *testing.T) {
+		for name, cluster := range map[string]*clusterv1.Cluster{
+			"two IPv4 pod blocks":      newCluster([]string{"10.244.0.0/16", "10.245.0.0/16"}, nil),
+			"two IPv6 service blocks":  newCluster(nil, []string{"fd01::/108", "fd02::/108"}),
+			"dual-stack with extra v6": newCluster([]string{"10.244.0.0/16", "fd00::/108", "fd02::/108"}, nil),
+		} {
+			_, err := enrichK0sConfigWithClusterData(cluster, nil)
+			require.Error(t, err, name)
+		}
+	})
+}
+
 func TestClusterToK0sControlPlane(t *testing.T) {
 	newCluster := func(kind, name string) *clusterv1.Cluster {
 		return &clusterv1.Cluster{
