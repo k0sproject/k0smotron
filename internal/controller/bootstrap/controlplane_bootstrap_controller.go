@@ -22,6 +22,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
 	"path/filepath"
@@ -895,7 +896,7 @@ func (c *ControlPlaneController) detectJoinHost(ctx context.Context, scope *Cont
 	if found && k0sAPIPort > 0 {
 		port = strconv.Itoa(int(k0sAPIPort))
 	}
-	host := kutil.HostPortURL("https", scope.Cluster.Spec.ControlPlaneEndpoint.Host, port)
+	host := "https://" + net.JoinHostPort(scope.Cluster.Spec.ControlPlaneEndpoint.Host, port)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, host+"/v1beta1/ca", nil)
 	if err != nil {
@@ -911,7 +912,7 @@ func (c *ControlPlaneController) detectJoinHost(ctx context.Context, scope *Cont
 		return "", fmt.Errorf("failed to get first controller IP: %w", err)
 	}
 
-	return kutil.HostPortURL("https", firstControllerIP, port), nil
+	return "https://" + net.JoinHostPort(firstControllerIP, port), nil
 }
 
 func (c *ControlPlaneController) findFirstControllerIP(ctx context.Context, scope *ControllerScope) (string, error) {

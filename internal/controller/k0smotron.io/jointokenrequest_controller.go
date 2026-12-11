@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"strings"
 	"time"
 
@@ -48,7 +49,6 @@ import (
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	"github.com/k0sproject/k0smotron/v2/internal/exec"
-	kutil "github.com/k0sproject/k0smotron/v2/internal/util"
 )
 
 // joinTokenRequestFinalizer is the finalizer used by JoinTokenRequest to clean up resources.
@@ -317,7 +317,7 @@ func updateJoinTokenURL(token string, kmc km.Cluster) (string, error) {
 	}
 
 	for _, cluster := range cfg.Clusters {
-		cluster.Server = kutil.HostPortURL("https", kmc.Spec.Ingress.APIHost, kmc.Spec.Ingress.Port)
+		cluster.Server = "https://" + net.JoinHostPort(kmc.Spec.Ingress.APIHost, fmt.Sprint(kmc.Spec.Ingress.Port))
 	}
 
 	updatedData, err := clientcmd.Write(*cfg)

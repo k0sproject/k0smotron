@@ -36,7 +36,6 @@ import (
 	"time"
 
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
-	kutil "github.com/k0sproject/k0smotron/v2/internal/util"
 	"github.com/k0sproject/version"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -414,7 +413,7 @@ func Test_findFirstControllerIP_joinURL(t *testing.T) {
 			require.NoError(t, err)
 
 			require.Equal(t, tc.wantIP, got, "the address must not be bracketed")
-			require.Equal(t, tc.wantURL, kutil.HostPortURL("https", got, "6443"))
+			require.Equal(t, tc.wantURL, "https://"+net.JoinHostPort(got, "6443"))
 		})
 	}
 }
