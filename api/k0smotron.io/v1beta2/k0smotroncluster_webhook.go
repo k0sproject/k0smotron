@@ -17,10 +17,12 @@ package v1beta2
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/k0sproject/version"
+	admissionv1 "k8s.io/api/admission/v1"
 	corev1 "k8s.io/api/core/v1"
 	utilnet "k8s.io/apimachinery/pkg/util/net"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -31,7 +33,11 @@ import (
 // +kubebuilder:webhook:path=/validate-k0smotron-io-v1beta2-cluster,mutating=false,failurePolicy=fail,sideEffects=None,groups=k0smotron.io,resources=clusters,verbs=create;update,versions=v1beta2,name=validate-k0smotron-cluster-v1beta2.k0smotron.io,admissionReviewVersions=v1
 
 // ClusterDefaulter is a webhook that sets default values for the Cluster resource.
-type ClusterDefaulter struct{}
+// +kubebuilder:object:generate=false
+type ClusterDefaulter struct {
+	// DefaultVersion returns the k0s version to use when none is specified. If nil, DefaultK0SVersion is used.
+	DefaultVersion func(ctx context.Context) string
+}
 
 // ClusterValidator is a webhook that validates the Cluster resource.
 type ClusterValidator struct{}
@@ -263,7 +269,7 @@ func (c *ClusterValidator) validateVersionSuffix(version string) admission.Warni
 }
 
 // Default sets default values for the Cluster resource.
-func (c *ClusterDefaulter) Default(_ context.Context, kmc *Cluster) error {
+func (c *ClusterDefaulter) Default(ctx context.Context, kmc *Cluster) error {
 	if kmc == nil {
 		return fmt.Errorf("expected a Cluster object but got nil")
 	}
@@ -273,7 +279,7 @@ func (c *ClusterDefaulter) Default(_ context.Context, kmc *Cluster) error {
 	}
 
 	if kmc.Spec.Version == "" {
-		kmc.Spec.Version = DefaultK0SVersion
+		kmc.Spec.Version = c.defaultVersion(ctx)
 	}
 
 	if kmc.Spec.Service.Type == "" {
@@ -295,13 +301,31 @@ func (c *ClusterDefaulter) Default(_ context.Context, kmc *Cluster) error {
 	return nil
 }
 
+// defaultVersion only resolves a new version on create. On update it keeps the version the cluster
+// already had, so a cluster without spec.version is not upgraded when the resolved version changes.
+func (c *ClusterDefaulter) defaultVersion(ctx context.Context) string {
+	req, err := admission.RequestFromContext(ctx)
+	if err == nil && req.Operation == admissionv1.Update {
+		oldKmc := &Cluster{}
+		if err := json.Unmarshal(req.OldObject.Raw, oldKmc); err == nil && oldKmc.Spec.Version != "" {
+			return oldKmc.Spec.Version
+		}
+		return DefaultK0SVersion
+	}
+
+	if c.DefaultVersion != nil {
+		return c.DefaultVersion(ctx)
+	}
+	return DefaultK0SVersion
+}
+
 var _ admission.Defaulter[*Cluster] = &ClusterDefaulter{}
 var _ admission.Validator[*Cluster] = &ClusterValidator{}
 
 // SetupK0smotronClusterWebhookWithManager sets up the webhook with the manager.
-func SetupK0smotronClusterWebhookWithManager(mgr ctrl.Manager) error {
+func SetupK0smotronClusterWebhookWithManager(mgr ctrl.Manager, defaulter *ClusterDefaulter) error {
 	return ctrl.NewWebhookManagedBy(mgr, &Cluster{}).
-		WithDefaulter(&ClusterDefaulter{}).
+		WithDefaulter(defaulter).
 		WithValidator(&ClusterValidator{}).
 		Complete()
 }

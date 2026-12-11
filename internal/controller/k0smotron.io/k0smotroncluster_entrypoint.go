@@ -153,7 +153,7 @@ func getControllerFlags(kmc *km.Cluster) string {
 
 func k0sVersionAtLeast(specVersion string, minK0sVersion *version.Version) bool {
 	if specVersion == "" {
-		return false
+		specVersion = km.DefaultK0SVersion
 	}
 	v, err := version.NewVersion(kcontrollerutil.NormalizeK0sVersion(specVersion))
 	if err != nil {
