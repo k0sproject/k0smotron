@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"strings"
 	"time"
 
@@ -316,7 +317,7 @@ func updateJoinTokenURL(token string, kmc km.Cluster) (string, error) {
 	}
 
 	for _, cluster := range cfg.Clusters {
-		cluster.Server = fmt.Sprintf("https://%s:%d", kmc.Spec.Ingress.APIHost, kmc.Spec.Ingress.Port)
+		cluster.Server = "https://" + net.JoinHostPort(kmc.Spec.Ingress.APIHost, fmt.Sprint(kmc.Spec.Ingress.Port))
 	}
 
 	updatedData, err := clientcmd.Write(*cfg)

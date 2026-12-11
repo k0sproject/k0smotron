@@ -19,6 +19,7 @@ package k0smotronio
 import (
 	"context"
 	"fmt"
+	"net"
 
 	v1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -133,7 +134,7 @@ func rewriteKubeconfigValues(kubeconfigYAML string, kmc *km.Cluster) (string, er
 		return "", fmt.Errorf("cluster server is empty")
 	}
 	if kmc.Spec.Ingress != nil {
-		srcCluster.Server = fmt.Sprintf("https://%s:%d", kmc.Spec.Ingress.APIHost, kmc.Spec.Ingress.Port)
+		srcCluster.Server = "https://" + net.JoinHostPort(kmc.Spec.Ingress.APIHost, fmt.Sprint(kmc.Spec.Ingress.Port))
 	}
 
 	if len(srcUser.ClientCertificateData) == 0 || len(srcUser.ClientKeyData) == 0 {
