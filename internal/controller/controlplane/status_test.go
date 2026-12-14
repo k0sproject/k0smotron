@@ -410,7 +410,7 @@ func Test_versionMatches(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := versionMatches(tt.args.machine, tt.args.ver); got != tt.want {
+			if got := versionMatches(tt.args.machine.Spec.Version, tt.args.ver); got != tt.want {
 				t.Errorf("versionMatches() = %v, want %v", got, tt.want)
 			}
 		})

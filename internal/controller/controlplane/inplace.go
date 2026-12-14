@@ -54,8 +54,13 @@ func isVersionInPlaceEnabled(kcp *cpv1beta2.K0sControlPlane) bool {
 	return enabledBySpecStrategy || enabledByFeatureGate
 }
 
+// reconcileInplaceK0sVersionUpdate handles the in-place update of the K0s version for the control plane. It waits for a previous update to complete,
+// updating the machine's state accordingly. After it, if a new update is required, it proceeds with the in-place update.
+//
+// TODO: Refactor this method to improve readability. It should first reconcile any existing plan and then create a new one if necessary by checking a
+// fresh state. We should avoid have spread-out logic that run updates in multiple places throughout the method.
 func (c *K0sController) reconcileInplaceK0sVersionUpdate(ctx context.Context, scope *controlplane) (ctrl.Result, error) {
-	controlplaneRequiresUpdate := scope.hasMachinesWithOnlyVersionOutdated && isVersionInPlaceEnabled(scope.kcp)
+	controlplaneRequiresInplaceUpdate := scope.hasOnlyInplaceTriggers && isVersionInPlaceEnabled(scope.kcp)
 
 	// Ahead of every gate below, since a Machine whose trigger stopped short of the hook is not
 	// outdated in any way those gates look at, so they would return before reaching it.
@@ -74,7 +79,7 @@ func (c *K0sController) reconcileInplaceK0sVersionUpdate(ctx context.Context, sc
 		// Falling through would replace machines an in place update should upgrade
 		// where they are. Only the rollout is held, never a count that does not match.
 		countMatches := scope.activeMachines.Len() == int(scope.kcp.Spec.Replicas)
-		if controlplaneRequiresUpdate && countMatches {
+		if controlplaneRequiresInplaceUpdate && countMatches {
 			return ctrl.Result{RequeueAfter: 10 * time.Second}, nil
 		}
 
@@ -91,7 +96,7 @@ func (c *K0sController) reconcileInplaceK0sVersionUpdate(ctx context.Context, sc
 	plan, err := autopilot.GetPlan(ctx, kubeClient)
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			if controlplaneRequiresUpdate {
+			if controlplaneRequiresInplaceUpdate {
 				err := c.runInplaceUpdate(ctx, kubeClient, scope, logger)
 				if err != nil {
 					return ctrl.Result{}, fmt.Errorf("error running in-place update: %w", err)
@@ -128,17 +133,24 @@ func (c *K0sController) reconcileInplaceK0sVersionUpdate(ctx context.Context, sc
 	// longer has anything to wait for. Stop it now instead of leaving it to notice the plan is gone
 	// on its next poll, so it can't race with a new plan created for a subsequent version update.
 	c.stopUpdateMachineVersions(scope.kcp)
-
-	// Ensure that target machines have the target version. Update version go routine may have been stopped
-	// before all machines were updated, so we need to ensure that all machines are updated to the
-	// desired version. At this point, the autopilot plan is completed, so we can safely update the
-	// machines to the desired version.
-	err = c.ensureTargetMachinesWithTargetVersion(ctx, scope.activeMachines, plan)
+	// Align the machine states with the desired state after the autopilot plan is completed. Once
+	// the in-place update has been applied, we need to ensure that all machines reflect the desired state to
+	// ensure that the desired state is achieved for all machines.
+	err = c.alignMachineStateWithLatestPlan(ctx, scope, plan)
 	if err != nil {
-		return ctrl.Result{}, fmt.Errorf("error ensuring machine versions are updated: %w", err)
+		return ctrl.Result{}, fmt.Errorf("error ensuring machine states are aligned: %w", err)
 	}
+	// Re-initialize the control plane scope to get the updated state after updating the machines. Machines
+	// upToDateMachines and notUpToDateMachines control the scaling operations, so we need to ensure that
+	// the state is updated after the update is completed.
+	updatedScope, err := c.retrieveControlPlaneState(ctx, scope.cluster, scope.kcp)
+	if err != nil {
+		return ctrl.Result{}, fmt.Errorf("error re-initializing control plane scope: %w", err)
+	}
+	*scope = *updatedScope
 
-	if controlplaneRequiresUpdate {
+	controlplaneRequiresInplaceUpdate = scope.hasOnlyInplaceTriggers && isVersionInPlaceEnabled(scope.kcp)
+	if controlplaneRequiresInplaceUpdate {
 		// Only delete the last autopilot plan if the control plane requires a new update, preserving it
 		// for historical purposes.
 		err = autopilot.DeletePlan(ctx, kubeClient)
@@ -155,15 +167,6 @@ func (c *K0sController) reconcileInplaceK0sVersionUpdate(ctx context.Context, sc
 		// while the update is still in progress.
 		return ctrl.Result{RequeueAfter: 10 * time.Second, Requeue: true}, nil
 	}
-
-	// Re-initialize the control plane scope to get the updated state after updating the machines. Machines
-	// upToDateMachines and notUpToDateMachines control the scaling operations, so we need to ensure that
-	// the state is updated after the update is completed.
-	updatedScope, err := c.retrieveControlPlaneState(ctx, scope.cluster, scope.kcp)
-	if err != nil {
-		return ctrl.Result{}, fmt.Errorf("error re-initializing control plane scope: %w", err)
-	}
-	*scope = *updatedScope
 
 	logger.Info("Autopilot plan completed and deleted, in-place update finished")
 	return ctrl.Result{}, nil
@@ -228,7 +231,10 @@ func isK0smotronExtensionForInplaceUpdateDeployed(ctx context.Context, c client.
 	return true, nil
 }
 
-func (c *K0sController) ensureTargetMachinesWithTargetVersion(ctx context.Context, activeMachines collections.Machines, plan *unstructured.Unstructured) error {
+// ensureInplaceTriggerAreAligned updates machine related data that can trigger an in-place update based on the desired state. This function
+// is expected to be called after an autopilot plan is completed which guarantees that the machine state is aligned with the desired state.
+// Currently, those triggers include the machine version and the download URL in the controller config.
+func (c *K0sController) alignMachineStateWithLatestPlan(ctx context.Context, scope *controlplane, plan *unstructured.Unstructured) error {
 	targetNodes, err := autopilot.GetPlanTargetNodes(plan)
 	if err != nil {
 		return fmt.Errorf("error getting plan target nodes: %w", err)
@@ -239,8 +245,13 @@ func (c *K0sController) ensureTargetMachinesWithTargetVersion(ctx context.Contex
 		return fmt.Errorf("error getting plan target version: %w", err)
 	}
 
+	targetDownloadURL, err := autopilot.GetPlanDownloadURL(plan)
+	if err != nil {
+		return fmt.Errorf("error getting plan download URL: %w", err)
+	}
+
 	for _, nodeStr := range targetNodes {
-		machine, ok := activeMachines[nodeStr]
+		machine, ok := scope.activeMachines[nodeStr]
 		if !ok {
 			// Plan might target a worker node, which is not part of the control plance controller scope, so we can skip it.
 			continue
@@ -249,6 +260,16 @@ func (c *K0sController) ensureTargetMachinesWithTargetVersion(ctx context.Contex
 		err = c.updateMachineVersion(ctx, machine, targetVersion)
 		if err != nil {
 			return fmt.Errorf("error updating machine version for %s: %w", machine.Name, err)
+		}
+
+		// Update the controller config's download URL to match the desired state. Even if the bootstrap script has been executed with a different URL,
+		// we want to ensure the controller config reflects the desired download URL because it is used as storage to calculate the current state
+		// running on the machine.
+		if controllerConfig, ok := scope.controllerConfigs[machine.Name]; ok {
+			err = c.updateControllerConfigDownloadURL(ctx, targetDownloadURL, controllerConfig)
+			if err != nil {
+				return fmt.Errorf("error updating machine controller config for %s: %w", machine.Name, err)
+			}
 		}
 	}
 
@@ -360,6 +381,25 @@ func (c *K0sController) updateMachineVersion(ctx context.Context, machine *clust
 
 	if err := patchHelper.Patch(ctx, machine); err != nil {
 		return fmt.Errorf("error patching machine %s: %w", machine.Name, err)
+	}
+
+	return nil
+}
+
+func (c *K0sController) updateControllerConfigDownloadURL(ctx context.Context, downloadURL string, controllerConfig *bootstrapv2.K0sControllerConfig) error {
+	if controllerConfig.Spec.DownloadURL == downloadURL {
+		return nil
+	}
+
+	patchHelper, err := patch.NewHelper(controllerConfig, c)
+	if err != nil {
+		return fmt.Errorf("error creating patch helper for controller config %s: %w", controllerConfig.Name, err)
+	}
+
+	controllerConfig.Spec.DownloadURL = downloadURL
+
+	if err := patchHelper.Patch(ctx, controllerConfig); err != nil {
+		return fmt.Errorf("error patching controller config %s: %w", controllerConfig.Name, err)
 	}
 
 	return nil

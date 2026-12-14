@@ -607,13 +607,13 @@ func TestPreflightChecksLetsAReplacementPastAnUnhealthyNewestMachine(t *testing.
 			c := &K0sController{Client: fake.NewClientBuilder().WithScheme(scheme).
 				WithObjects(objs...).WithStatusSubresource(objs...).Build()}
 			scope := &controlplane{
-				cluster:                            &clusterv1.Cluster{Name: "c", Namespace: "default"},
-				kcp:                                kcp,
-				activeMachines:                     collections.FromMachines(active...),
-				upToDateMachines:                   collections.FromMachines(active...),
-				deletedMachines:                    collections.Machines{},
-				infraMachines:                      infra,
-				hasMachinesWithOnlyVersionOutdated: tt.inplace,
+				cluster:                &clusterv1.Cluster{Name: "c", Namespace: "default"},
+				kcp:                    kcp,
+				activeMachines:         collections.FromMachines(active...),
+				upToDateMachines:       collections.FromMachines(active...),
+				deletedMachines:        collections.Machines{},
+				infraMachines:          infra,
+				hasOnlyInplaceTriggers: tt.inplace,
 			}
 			if tt.outdated {
 				scope.notUpToDateMachines = collections.FromMachines(oldest)

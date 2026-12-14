@@ -26,6 +26,7 @@ import (
 	"time"
 
 	bootstrapv1 "github.com/k0sproject/k0smotron/v2/api/bootstrap/v1beta2"
+	controlplanev1 "github.com/k0sproject/k0smotron/v2/api/controlplane/v1beta2"
 	autopilot "github.com/k0sproject/k0smotron/v2/internal/autopilot"
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -45,7 +46,7 @@ import (
 func createAutopilotPlanForMachine(ctx context.Context, c client.Client, clientset *kubernetes.Clientset, desiredMachine *clusterv1.Machine, isControlPlane bool) error {
 	log := ctrl.LoggerFrom(ctx)
 
-	downloadURL, err := getDownloadURLFromBootstrapConfig(ctx, c, desiredMachine.Spec.Bootstrap.ConfigRef, isControlPlane, desiredMachine.Namespace)
+	downloadURL, err := getDesiredDownloadURL(ctx, c, desiredMachine.Spec.Bootstrap.ConfigRef, isControlPlane, desiredMachine)
 	if err != nil {
 		return fmt.Errorf("error getting download URL from bootstrap config: %w", err)
 	}
@@ -171,22 +172,26 @@ func selectorTargetsMachine(selector string, machineName string) (bool, error) {
 	return targeted, nil
 }
 
-func getDownloadURLFromBootstrapConfig(ctx context.Context, client client.Client, configRef clusterv1.ContractVersionedObjectReference, isControlPlane bool, namespace string) (string, error) {
+func getDesiredDownloadURL(ctx context.Context, c client.Client, configRef clusterv1.ContractVersionedObjectReference, isControlPlane bool, machine *clusterv1.Machine) (string, error) {
 	downloadURL := ""
 
-	uBootstrapConfig, err := external.GetObjectFromContractVersionedRef(ctx, client, configRef, namespace)
-	if err != nil {
-		return "", fmt.Errorf("error fetching bootstrap config: %w", err)
-	}
-
 	if isControlPlane {
-		k0sControllerConfig := &bootstrapv1.K0sControllerConfig{}
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(uBootstrapConfig.Object, k0sControllerConfig)
-		if err != nil {
-			return "", fmt.Errorf("failed to convert controller bootstrap config for machine object: %w", err)
+		// Retrieve download URL from the control plane resource
+		cpName, ok := machine.Labels[clusterv1.MachineControlPlaneNameLabel]
+		if !ok {
+			return "", fmt.Errorf("machine %s has no %s label", machine.Name, clusterv1.MachineControlPlaneNameLabel)
 		}
-		downloadURL = k0sControllerConfig.Spec.K0sConfigSpec.DownloadURL
+		kcp := &controlplanev1.K0sControlPlane{}
+		if err := c.Get(ctx, client.ObjectKey{Namespace: machine.Namespace, Name: cpName}, kcp); err != nil {
+			return "", fmt.Errorf("error fetching control plane: %w", err)
+		}
+		downloadURL = kcp.Spec.K0sConfigSpec.DownloadURL
 	} else {
+		// Retrieve download URL from the worker bootstrap config resource
+		uBootstrapConfig, err := external.GetObjectFromContractVersionedRef(ctx, c, configRef, machine.Namespace)
+		if err != nil {
+			return "", fmt.Errorf("error fetching bootstrap config: %w", err)
+		}
 		k0sWorkerConfig := &bootstrapv1.K0sWorkerConfig{}
 		err = runtime.DefaultUnstructuredConverter.FromUnstructured(uBootstrapConfig.Object, k0sWorkerConfig)
 		if err != nil {

@@ -90,11 +90,11 @@ var (
 )
 
 type machineState struct {
-	isVersionUpToDate   bool
-	isInfraUpToDate     bool
-	isBootstrapUpToDate bool
-	controllerConfig    *bootstrapv2.K0sControllerConfig
-	infraMachine        *unstructured.Unstructured
+	hasInPlaceUpdatableChanges bool
+	isInfraUpToDate            bool
+	isBootstrapUpToDate        bool
+	controllerConfig           *bootstrapv2.K0sControllerConfig
+	infraMachine               *unstructured.Unstructured
 }
 
 type controlplane struct {
@@ -109,10 +109,12 @@ type controlplane struct {
 	etcdManaged bool
 	// etcdMemberHealth is the joined state of each machine's etcd member, keyed by machine
 	// name. A machine is absent when its state could not be determined.
-	etcdMemberHealth                   map[string]metav1.ConditionStatus
-	controllerConfigs                  map[string]*bootstrapv2.K0sControllerConfig
-	infraMachines                      map[string]*unstructured.Unstructured
-	hasMachinesWithOnlyVersionOutdated bool
+	etcdMemberHealth  map[string]metav1.ConditionStatus
+	controllerConfigs map[string]*bootstrapv2.K0sControllerConfig
+	infraMachines     map[string]*unstructured.Unstructured
+	// hasOnlyInplaceTriggers records whether a machine is not up-to-date due only to in-place triggers.
+	// Those trigger are a new version set in the control plane or a new download URL set in the control plane.
+	hasOnlyInplaceTriggers bool
 	// availabilityUndecided records that availability was left as it was, so the
 	// reconcile has to come back instead of waiting for an unrelated event.
 	availabilityUndecided bool
@@ -833,10 +835,10 @@ func (c *K0sController) retrieveControlPlaneState(ctx context.Context, cluster *
 	activeMachines := machines.Filter(collections.ActiveMachines)
 
 	var (
-		upToDateMachines                   = collections.New()
-		controllerConfigs                  = make(map[string]*bootstrapv2.K0sControllerConfig)
-		infraMachines                      = make(map[string]*unstructured.Unstructured)
-		hasMachinesWithOnlyVersionOutdated bool
+		upToDateMachines       = collections.New()
+		controllerConfigs      = make(map[string]*bootstrapv2.K0sControllerConfig)
+		infraMachines          = make(map[string]*unstructured.Unstructured)
+		hasOnlyInplaceTriggers bool
 	)
 	for _, machine := range activeMachines {
 		machineState, err := c.calculateMachineState(ctx, kcp, machine)
@@ -846,14 +848,16 @@ func (c *K0sController) retrieveControlPlaneState(ctx context.Context, cluster *
 
 		infraSpecAndBootstrapSpecUpToDate := machineState.isInfraUpToDate && machineState.isBootstrapUpToDate
 
-		if machineState.isVersionUpToDate && infraSpecAndBootstrapSpecUpToDate {
+		anyInplaceTriggers := machineState.hasInPlaceUpdatableChanges
+
+		if !anyInplaceTriggers && infraSpecAndBootstrapSpecUpToDate {
 			upToDateMachines.Insert(machine)
 		}
 
-		// InPlace upgrade strategy needs to know if there are any machines that have only version outdated,
+		// InPlace upgrade strategy needs to know if there are any machines that have only version or downloadURL outdated,
 		// otherwise a recreation strategy will be used.
-		if !machineState.isVersionUpToDate && infraSpecAndBootstrapSpecUpToDate {
-			hasMachinesWithOnlyVersionOutdated = true
+		if anyInplaceTriggers && infraSpecAndBootstrapSpecUpToDate {
+			hasOnlyInplaceTriggers = true
 		}
 
 		if machineState.controllerConfig != nil {
@@ -866,15 +870,15 @@ func (c *K0sController) retrieveControlPlaneState(ctx context.Context, cluster *
 	}
 
 	scope := &controlplane{
-		cluster:                            cluster,
-		kcp:                                kcp,
-		deletedMachines:                    deletedMachines,
-		activeMachines:                     activeMachines,
-		upToDateMachines:                   upToDateMachines,
-		notUpToDateMachines:                activeMachines.Difference(upToDateMachines),
-		hasMachinesWithOnlyVersionOutdated: hasMachinesWithOnlyVersionOutdated,
-		controllerConfigs:                  controllerConfigs,
-		infraMachines:                      infraMachines,
+		cluster:                cluster,
+		kcp:                    kcp,
+		deletedMachines:        deletedMachines,
+		activeMachines:         activeMachines,
+		upToDateMachines:       upToDateMachines,
+		notUpToDateMachines:    activeMachines.Difference(upToDateMachines),
+		hasOnlyInplaceTriggers: hasOnlyInplaceTriggers,
+		controllerConfigs:      controllerConfigs,
+		infraMachines:          infraMachines,
 	}
 
 	// A kine cluster has no etcd members to read, so the health stays empty and every
@@ -933,12 +937,14 @@ func (c *K0sController) calculateMachineState(ctx context.Context, kcp *cpv1beta
 		}
 	}
 
+	hasInPlaceUpdatableChanges := !versionMatches(m.Spec.Version, kcp.Spec.Version) || !downloadURLMatches(bootstrapConfig, kcp.Spec.K0sConfigSpec.DownloadURL)
+
 	ms := machineState{
-		isVersionUpToDate:   versionMatches(m, kcp.Spec.Version),
-		isInfraUpToDate:     isInfraMachineUpToDate(uInfraMachine, kcp, m),
-		isBootstrapUpToDate: isBootstrapConfigUpToDate(bootstrapConfig, kcp, m),
-		controllerConfig:    bootstrapConfig,
-		infraMachine:        uInfraMachine,
+		hasInPlaceUpdatableChanges: hasInPlaceUpdatableChanges,
+		isInfraUpToDate:            isInfraMachineUpToDate(uInfraMachine, kcp, m),
+		isBootstrapUpToDate:        isBootstrapConfigUpToDate(bootstrapConfig, kcp, m),
+		controllerConfig:           bootstrapConfig,
+		infraMachine:               uInfraMachine,
 	}
 	return ms, nil
 }
