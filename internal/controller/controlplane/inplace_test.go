@@ -81,9 +81,9 @@ func TestReconcileInplaceK0sVersionUpdateWhenUnavailable(t *testing.T) {
 			})
 
 			scope := &controlplane{
-				kcp:                                kcp,
-				cluster:                            &clusterv1.Cluster{},
-				hasMachinesWithOnlyVersionOutdated: tc.onlyVersion,
+				kcp:                    kcp,
+				cluster:                &clusterv1.Cluster{},
+				hasOnlyInplaceTriggers: tc.onlyVersion,
 			}
 
 			res, err := (&K0sController{}).reconcileInplaceK0sVersionUpdate(context.Background(), scope)
@@ -119,12 +119,12 @@ func TestReconcileInplaceK0sVersionUpdateHoldsOnlyTheRollout(t *testing.T) {
 		}
 
 		return &controlplane{
-			kcp:                                kcp,
-			cluster:                            &clusterv1.Cluster{},
-			hasMachinesWithOnlyVersionOutdated: true,
-			activeMachines:                     machines,
-			upToDateMachines:                   collections.Machines{},
-			deletedMachines:                    collections.Machines{},
+			kcp:                    kcp,
+			cluster:                &clusterv1.Cluster{},
+			hasOnlyInplaceTriggers: true,
+			activeMachines:         machines,
+			upToDateMachines:       collections.Machines{},
+			deletedMachines:        collections.Machines{},
 		}
 	}
 

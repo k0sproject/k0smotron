@@ -276,3 +276,55 @@ func GetPlanTargetVersion(plan *unstructured.Unstructured) (string, error) {
 
 	return version, nil
 }
+
+// GetPlanDownloadURL retrieves the download URL used by the autopilot plan for the specified platforms. It takes into
+// account that a custom download URL is the same for all platforms. If the platforms have different URLs, it means
+// the default URL is being used.
+func GetPlanDownloadURL(plan *unstructured.Unstructured) (string, error) {
+	commands, found, err := unstructured.NestedSlice(plan.Object, "spec", "commands")
+	if err != nil {
+		return "", fmt.Errorf("error getting current autopilot plan's commands: %w", err)
+	}
+	if !found || len(commands) == 0 {
+		return "", fmt.Errorf("no commands found in autopilot plan")
+	}
+
+	cmd, ok := commands[0].(map[string]any)
+	if !ok {
+		return "", fmt.Errorf("unexpected type for autopilot plan command: %T", commands[0])
+	}
+
+	platforms, found, err := unstructured.NestedMap(cmd, "k0supdate", "platforms")
+	if err != nil {
+		return "", fmt.Errorf("error reading platforms: %w", err)
+	}
+	if !found || len(platforms) == 0 {
+		return "", fmt.Errorf("no download URLs found for platforms")
+	}
+
+	var downloadURL string
+	for platform, p := range platforms {
+		pMap, ok := p.(map[string]any)
+		if !ok {
+			return "", fmt.Errorf("unexpected type for platform %s: %T", platform, p)
+		}
+
+		url, found, err := unstructured.NestedString(pMap, "url")
+		if err != nil {
+			return "", fmt.Errorf("error reading URL for platform %s: %w", platform, err)
+		}
+		if !found || url == "" {
+			return "", fmt.Errorf("no URL found for platform %s", platform)
+		}
+
+		if downloadURL == "" {
+			downloadURL = url
+			continue
+		}
+		if downloadURL != url {
+			return util.DefaultK0sDownloadURL, nil
+		}
+	}
+
+	return downloadURL, nil
+}

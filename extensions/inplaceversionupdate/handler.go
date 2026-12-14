@@ -28,6 +28,7 @@ import (
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	"gomodules.xyz/jsonpatch/v2"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/klog/v2"
 
@@ -246,9 +247,17 @@ func computeCanUpdateMachineResponse(req *runtimehooksv1.CanUpdateMachineRequest
 		PatchType: runtimehooksv1.JSONPatchType,
 		Patch:     machinePatch,
 	}
-	resp.BootstrapConfigPatch = runtimehooksv1.Patch{
-		PatchType: runtimehooksv1.JSONPatchType,
-		Patch:     nil,
+	bootstrapConfigPatch, err := computeDownloadURLPatch(req.Current.BootstrapConfig, req.Desired.BootstrapConfig, "spec", "downloadURL")
+	if err != nil {
+		return fmt.Errorf("failed to compute bootstrap config patch: %w", err)
+	}
+	// Leave the patch empty when there is nothing to patch: CAPI tries to decode any patch that has a
+	// PatchType set, and an empty JSON patch fails to decode.
+	if len(bootstrapConfigPatch) > 0 {
+		resp.BootstrapConfigPatch = runtimehooksv1.Patch{
+			PatchType: runtimehooksv1.JSONPatchType,
+			Patch:     bootstrapConfigPatch,
+		}
 	}
 	resp.InfrastructureMachinePatch = runtimehooksv1.Patch{
 		PatchType: runtimehooksv1.JSONPatchType,
@@ -272,7 +281,77 @@ func computeCanUpdateMachineSetResponse(req *runtimehooksv1.CanUpdateMachineSetR
 		Patch:     machineSetPatch,
 	}
 
+	bootstrapConfigTemplatePatch, err := computeDownloadURLPatch(req.Current.BootstrapConfigTemplate, req.Desired.BootstrapConfigTemplate, "spec", "template", "spec", "downloadURL")
+	if err != nil {
+		return fmt.Errorf("failed to compute bootstrap config template patch: %w", err)
+	}
+	// Leave the patch empty when there is nothing to patch: CAPI tries to decode any patch that has a
+	// PatchType set, and an empty JSON patch fails to decode.
+	if len(bootstrapConfigTemplatePatch) > 0 {
+		resp.BootstrapConfigTemplatePatch = runtimehooksv1.Patch{
+			PatchType: runtimehooksv1.JSONPatchType,
+			Patch:     bootstrapConfigTemplatePatch,
+		}
+	}
+
 	return nil
+}
+
+func computeDownloadURLPatch(current, desired runtime.RawExtension, fields ...string) ([]byte, error) {
+	currentObj, err := rawExtensionToUnstructured(current)
+	if err != nil || currentObj == nil {
+		return nil, err
+	}
+	desiredObj, err := rawExtensionToUnstructured(desired)
+	if err != nil || desiredObj == nil {
+		return nil, err
+	}
+	if currentObj.GroupVersionKind().Group != bootstrapv1.GroupVersion.Group ||
+		desiredObj.GroupVersionKind().Group != bootstrapv1.GroupVersion.Group {
+		return nil, nil
+	}
+
+	currentURL, _, err := unstructured.NestedString(currentObj.Object, fields...)
+	if err != nil {
+		return nil, err
+	}
+	desiredURL, _, err := unstructured.NestedString(desiredObj.Object, fields...)
+	if err != nil {
+		return nil, err
+	}
+	if currentURL == desiredURL {
+		return nil, nil
+	}
+
+	marshalledCurrent, err := json.Marshal(currentObj)
+	if err != nil {
+		return nil, err
+	}
+	modified := currentObj.DeepCopy()
+	if desiredURL == "" {
+		unstructured.RemoveNestedField(modified.Object, fields...)
+	} else if err := unstructured.SetNestedField(modified.Object, desiredURL, fields...); err != nil {
+		return nil, err
+	}
+	return createJSONPatch(marshalledCurrent, modified)
+}
+
+func rawExtensionToUnstructured(ext runtime.RawExtension) (*unstructured.Unstructured, error) {
+	raw := ext.Raw
+	if len(raw) == 0 {
+		if ext.Object == nil {
+			return nil, nil
+		}
+		var err error
+		if raw, err = json.Marshal(ext.Object); err != nil {
+			return nil, err
+		}
+	}
+	u := &unstructured.Unstructured{}
+	if err := u.UnmarshalJSON(raw); err != nil {
+		return nil, err
+	}
+	return u, nil
 }
 
 // createJSONPatch creates a RFC 6902 JSON patch from the original and the modified object.

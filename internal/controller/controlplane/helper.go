@@ -328,6 +328,11 @@ func isBootstrapConfigUpToDate(bootstrapConfig *bootstrapv2.K0sControllerConfig,
 	kcpK0sConfig.K0s = nil
 	machineK0sConfig.K0s = nil
 
+	// Exclude the download URL from the comparison, as it may change and may be handled in a in-place
+	// update separately.
+	kcpK0sConfig.DownloadURL = ""
+	machineK0sConfig.DownloadURL = ""
+
 	// Apply the v1beta2 defaults to both sides before comparing. The API server defaults the
 	// K0sControlPlane spec on read, but the value parsed from the machine annotation is not
 	// defaulted. Normalizing both sides ensures a default-only difference is never reported as a
