@@ -173,6 +173,12 @@ func enrichK0sConfigWithClusterData(cluster *clusterv1.Cluster, k0sConfig *unstr
 		return nil, fmt.Errorf("invalid services CIDR: %w", err)
 	}
 
+	// k0s can't express pods and services in different IP families.
+	if (podV4 != "" || podV6 != "") && (serviceV4 != "" || serviceV6 != "") &&
+		((podV4 != "") != (serviceV4 != "") || (podV6 != "") != (serviceV6 != "")) {
+		return nil, fmt.Errorf("pods and services CIDRs must cover the same IP families")
+	}
+
 	clusterNetworkValues := make(map[string]any)
 	setIfNotEmpty := func(m map[string]any, key, value string) {
 		if value != "" {
@@ -189,6 +195,12 @@ func enrichK0sConfigWithClusterData(cluster *clusterv1.Cluster, k0sConfig *unstr
 		dualStack := map[string]any{"enabled": true}
 		setIfNotEmpty(dualStack, "IPv6podCIDR", podV6)
 		setIfNotEmpty(dualStack, "IPv6serviceCIDR", serviceV6)
+		// mergo treats false as unset, so keep an explicit user value.
+		if k0sConfig != nil {
+			if _, found, _ := unstructured.NestedFieldNoCopy(k0sConfig.Object, "spec", "network", "dualStack", "enabled"); found {
+				delete(dualStack, "enabled")
+			}
+		}
 		clusterNetworkValues["dualStack"] = dualStack
 	case hasV6:
 		setIfNotEmpty(clusterNetworkValues, "podCIDR", podV6)

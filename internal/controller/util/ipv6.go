@@ -17,23 +17,31 @@ limitations under the License.
 package util
 
 import (
+	"fmt"
 	"net"
 	"slices"
 	"strings"
 
+	"github.com/k0sproject/version"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 const ipv6SingleStackFeatureGateFlag = "--feature-gates=IPv6SingleStack=true"
 
+// k0s controllers reject the --feature-gates flag before this version.
+var minVersionWithFeatureGates = version.MustParse("v1.34.1+k0s.0")
+
 // IsIPv6SingleStack reports whether the k0s ClusterConfig describes an IPv6 single-stack network: an IPv6
-// spec.network.podCIDR without dual-stack enabled.
+// spec.network.podCIDR (or spec.network.serviceCIDR when podCIDR is empty) without dual-stack enabled.
 func IsIPv6SingleStack(k0sConfig *unstructured.Unstructured) bool {
 	if k0sConfig == nil {
 		return false
 	}
 
 	podCIDR, _, _ := unstructured.NestedString(k0sConfig.Object, "spec", "network", "podCIDR")
+	if podCIDR == "" {
+		podCIDR, _, _ = unstructured.NestedString(k0sConfig.Object, "spec", "network", "serviceCIDR")
+	}
 	ip, _, err := net.ParseCIDR(podCIDR)
 	if err != nil || ip.To4() != nil {
 		return false
@@ -44,10 +52,17 @@ func IsIPv6SingleStack(k0sConfig *unstructured.Unstructured) bool {
 }
 
 // WithIPv6SingleStackGate returns the k0s controller args with the IPv6SingleStack feature gate added if the
-// k0s config describes an IPv6 single-stack cluster.
-func WithIPv6SingleStackGate(args []string, k0sConfig *unstructured.Unstructured) []string {
+// k0s config describes an IPv6 single-stack cluster. It fails for k0s versions without feature gate support.
+func WithIPv6SingleStackGate(args []string, k0sConfig *unstructured.Unstructured, k0sVersion string) ([]string, error) {
 	if !IsIPv6SingleStack(k0sConfig) {
-		return args
+		return args, nil
+	}
+	v, err := version.NewVersion(NormalizeK0sVersion(k0sVersion))
+	if err != nil {
+		return nil, fmt.Errorf("invalid k0s version %q: %w", k0sVersion, err)
+	}
+	if v.LessThan(minVersionWithFeatureGates) {
+		return nil, fmt.Errorf("IPv6 single-stack requires k0s %s or newer, got %s", minVersionWithFeatureGates, k0sVersion)
 	}
 	for i, arg := range args {
 		gates, ok := strings.CutPrefix(arg, "--feature-gates=")
@@ -60,12 +75,12 @@ func WithIPv6SingleStackGate(args []string, k0sConfig *unstructured.Unstructured
 		}
 		// The user's explicit IPv6SingleStack setting, true or false, wins.
 		if strings.Contains(gates, "IPv6SingleStack=") {
-			return args
+			return args, nil
 		}
 		out := slices.Clone(args)
 		out[valIdx] += ",IPv6SingleStack=true"
-		return out
+		return out, nil
 	}
 
-	return append(slices.Clip(args), ipv6SingleStackFeatureGateFlag)
+	return append(slices.Clip(args), ipv6SingleStackFeatureGateFlag), nil
 }

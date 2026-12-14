@@ -208,10 +208,28 @@ func TestK0sConfigEnrichmentIPFamilies(t *testing.T) {
 			"two IPv4 pod blocks":      newCluster([]string{"10.244.0.0/16", "10.245.0.0/16"}, nil),
 			"two IPv6 service blocks":  newCluster(nil, []string{"fd01::/108", "fd02::/108"}),
 			"dual-stack with extra v6": newCluster([]string{"10.244.0.0/16", "fd00::/108", "fd02::/108"}, nil),
+			"v4 pods, v6 services":     newCluster([]string{"10.244.0.0/16"}, []string{"fd01::/108"}),
+			"dual pods, v4 services":   newCluster([]string{"10.244.0.0/16", "fd00::/108"}, []string{"10.96.0.0/12"}),
 		} {
 			_, err := enrichK0sConfigWithClusterData(cluster, nil)
 			require.Error(t, err, name)
 		}
+	})
+
+	t.Run("explicit dualStack.enabled=false in the user config is kept", func(t *testing.T) {
+		k0sConfig := &unstructured.Unstructured{Object: map[string]any{
+			"spec": map[string]any{"network": map[string]any{
+				"dualStack": map[string]any{"enabled": false},
+			}},
+		}}
+		cluster := newCluster([]string{"10.244.0.0/16", "fd00::/108"}, []string{"10.96.0.0/12", "fd01::/108"})
+		actual, err := enrichK0sConfigWithClusterData(cluster, k0sConfig)
+		require.NoError(t, err)
+
+		enabled, found, err := unstructured.NestedBool(actual.Object, "spec", "network", "dualStack", "enabled")
+		require.NoError(t, err)
+		require.True(t, found)
+		require.False(t, enabled)
 	})
 }
 
