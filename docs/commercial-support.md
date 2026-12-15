@@ -1,13 +1,29 @@
 # Commercial support
 
-Commercial support for k0smotron is offered by [Mirantis Inc.](https://mirantis.com).
+k0smotron is an open source project maintained by its community. The project
+itself doesn't sell support. For community help, join [#k0s-users] on Kubernetes
+Slack.
 
-Mirantis supports k0smotron three ways:
+The organizations below offer commercial support for k0smotron. They are listed
+in alphabetical order. A listing is not an endorsement by the k0smotron project.
 
-* LabCare: 8 x 5 (M-F) business hours support. For non-production workloads
-* Opscare: 24 x 7 support with 30-minute response-time SLA for critical issues.
-* Opscare Plus: Fully-managed proactive support, with 15-minute response-time SLA for critical issues.
+| Organization                                       | Offering                                                                |
+|----------------------------------------------------|-------------------------------------------------------------------------|
+| [Mirantis](https://www.mirantis.com/software/k0s/) | Support subscriptions, professional services and training for k0smotron |
 
-k0smotron support includes support for [k0s](https://github.com/k0sproject/k0s), making use of k0s in k0smotron contexts effectively free.
+## Add your organization
 
-If you are interested in commercial support for k0smotron check out our [support description](https://www.mirantis.com/support/enterprise-support-options/) and please [contact us](https://www.mirantis.com/contact/) for further details.
+Any organization that offers commercial support for k0smotron can be listed
+here. [Open a pull request](contributing/contribute-workflow.md) that adds a row
+to the table, in alphabetical order, with:
+
+- The organization's name, linked to a public page that describes its k0smotron
+  support.
+- One factual sentence about what is offered, without promotional wording or
+  comparisons to other organizations.
+
+The same rules apply to every organization. Before adding an entry, maintainers
+check that the linked page describes k0smotron support. Entries whose link no
+longer does may be removed.
+
+[#k0s-users]: https://kubernetes.slack.com/archives/C0809EA06QZ
