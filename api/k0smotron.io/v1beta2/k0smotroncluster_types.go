@@ -238,8 +238,10 @@ type RemoteHostClusterSpec struct {
 	// This kubeconfig will be used to deploy the k0s control plane.
 	//+kubebuilder:validation:Optional
 	KubeconfigRef *KubeconfigRef `json:"kubeconfigRef,omitempty"`
-	// When true, resources consumed by HCP StatefulSet are copied from the
-	// management cluster to the remote host cluster on each reconciliation and deleted with the Cluster.
+	// When true, resources referenced by mounts, manifests and the kine data source are copied
+	// from the management cluster to the remote host cluster on each reconciliation. A copy is deleted when no
+	// Cluster references it any more. Objects on the remote host that k0smotron did not create are left as is:
+	// a reference missing on the management cluster may be provided on the remote host.
 	//+kubebuilder:default=false
 	//+kubebuilder:validation:Optional
 	SyncReferencedObjects bool `json:"syncReferencedObjects,omitempty"`
