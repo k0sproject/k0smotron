@@ -218,6 +218,32 @@ func TestEtcd_followsIPFamily(t *testing.T) {
 	}
 }
 
+func TestEtcd_argsChangeRollsMembers(t *testing.T) {
+	kmc := &km.Cluster{
+		Name: "kmc", Namespace: "default",
+		Spec: km.ClusterSpec{Replicas: 1},
+	}
+	kmc.Spec.Storage.Etcd.Args = []string{"--quota-backend-bytes=2147483648"}
+	sts := generateEtcdStatefulSet(kmc, nil, 1, "abc123", corev1.IPv4Protocol)
+
+	kmc.Spec.Storage.Etcd.Args = []string{"--quota-backend-bytes=4294967296"}
+	other := generateEtcdStatefulSet(kmc, nil, 1, "abc123", corev1.IPv4Protocol)
+
+	assert.Equal(t, []string{"--quota-backend-bytes=2147483648"}, sts.Spec.Template.Spec.Containers[0].Args)
+	assert.NotEqual(t, sts.Spec.Template, other.Spec.Template)
+	assert.Equal(t, []string{"/bin/bash", etcdConfigMountPath + "/" + etcdEntrypointScriptKey}, sts.Spec.Template.Spec.Containers[0].Command)
+}
+
+func TestEtcd_entrypointScript(t *testing.T) {
+	script, err := renderEtcdEntrypointScript([]string{`"$@"`}, "", "0.0.0.0")
+	require.NoError(t, err)
+	assert.Regexp(t, `--snapshot-count=10000 \\\n\s+"\$@" \\\n\s+--data-dir=`, script)
+
+	legacy, err := renderEtcdEntrypointScript([]string{"--quota-backend-bytes=4294967296"}, "", "0.0.0.0")
+	require.NoError(t, err)
+	assert.Contains(t, legacy, "--quota-backend-bytes=4294967296 \\")
+}
+
 func TestEtcd_certificateFingerprintAnnotation(t *testing.T) {
 	kmc := &km.Cluster{
 		Name: "kmc", Namespace: "default",

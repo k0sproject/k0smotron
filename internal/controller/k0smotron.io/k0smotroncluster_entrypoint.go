@@ -69,17 +69,28 @@ func (scope *kmcScope) generateControlPlaneEntrypointCM(kmc *km.Cluster) (v1.Con
 	return cm, nil
 }
 
-func (scope *kmcScope) generateEtcdConfigMap(kmc *km.Cluster, replicas int32, isEtcdBootstrapping bool, ipFamily v1.IPFamily) (v1.ConfigMap, error) {
-	var etcdEntrypointScriptBuf bytes.Buffer
-	err := etcdEntrypointScriptTmpl.Execute(&etcdEntrypointScriptBuf, struct {
+func renderEtcdEntrypointScript(args []string, initialCluster, listenHost string) (string, error) {
+	var buf bytes.Buffer
+	err := etcdEntrypointScriptTmpl.Execute(&buf, struct {
 		Args           []string
 		InitialCluster string
 		ListenHost     string
 	}{
-		Args:           kmc.Spec.Storage.Etcd.Args,
-		InitialCluster: initialCluster(kmc, replicas),
-		ListenHost:     etcdListenHost(ipFamily),
+		Args:           args,
+		InitialCluster: initialCluster,
+		ListenHost:     listenHost,
 	})
+	return buf.String(), err
+}
+
+func (scope *kmcScope) generateEtcdConfigMap(kmc *km.Cluster, replicas int32, isEtcdBootstrapping bool, ipFamily v1.IPFamily) (v1.ConfigMap, error) {
+	cluster := initialCluster(kmc, replicas)
+	listenHost := etcdListenHost(ipFamily)
+	entrypointScript, err := renderEtcdEntrypointScript([]string{`"$@"`}, cluster, listenHost)
+	if err != nil {
+		return v1.ConfigMap{}, err
+	}
+	legacyEntrypointScript, err := renderEtcdEntrypointScript(kmc.Spec.Storage.Etcd.Args, cluster, listenHost)
 	if err != nil {
 		return v1.ConfigMap{}, err
 	}
@@ -92,9 +103,10 @@ func (scope *kmcScope) generateEtcdConfigMap(kmc *km.Cluster, replicas int32, is
 		Labels:      kcontrollerutil.LabelsForK0smotronComponent(kmc, kcontrollerutil.ComponentEtcd),
 		Annotations: kcontrollerutil.AnnotationsForK0smotronCluster(kmc),
 		Data: map[string]string{
-			etcdEntrypointScriptKey: etcdEntrypointScriptBuf.String(),
-			etcdJoinScriptKey:       etcdJoinScript,
-			isEtcdBootstrappingKey:  strconv.FormatBool(isEtcdBootstrapping),
+			etcdEntrypointScriptKey:       entrypointScript,
+			etcdLegacyEntrypointScriptKey: legacyEntrypointScript,
+			etcdJoinScriptKey:             etcdJoinScript,
+			isEtcdBootstrappingKey:        strconv.FormatBool(isEtcdBootstrapping),
 		},
 	}
 
