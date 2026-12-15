@@ -1,6 +1,7 @@
 # Releases
 
-This page describes how we release and support k0smotron. [Mirantis Inc.](https://mirantis.com) can also provide [commercial support](commercial-support.md) for k0smotron.
+This page describes how we release and support k0smotron. For support offered by
+companies, see [Commercial support](commercial-support.md).
 
 ## Upstream Cluster API release & support cycle
 
