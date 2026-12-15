@@ -1,6 +1,6 @@
 site_name: Documentation
 site_description: Documentation for k0smotron.
-site_author: Mirantis, Inc.
+site_author: k0s authors
 site_url: https://docs.k0smotron.io
 docs_dir: docs/
 repo_name: GitHub
