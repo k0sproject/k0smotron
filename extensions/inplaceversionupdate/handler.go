@@ -26,6 +26,7 @@ import (
 
 	"github.com/k0sproject/k0smotron/v2/internal/autopilot"
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
+	"github.com/k0sproject/version"
 	"gomodules.xyz/jsonpatch/v2"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -35,6 +36,7 @@ import (
 	bootstrapv1 "github.com/k0sproject/k0smotron/v2/api/bootstrap/v1beta2"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	runtimehooksv1 "sigs.k8s.io/cluster-api/api/runtime/hooks/v1alpha1"
+	"sigs.k8s.io/cluster-api/controllers/external"
 	ctrl "sigs.k8s.io/controller-runtime"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -129,6 +131,25 @@ func (ipuv *Handler) DoUpdateMachine(ctx context.Context, req *runtimehooksv1.Up
 	isControlPlaneMachine := false
 	if _, ok := desiredMachine.Labels[clusterv1.MachineControlPlaneLabel]; ok {
 		isControlPlaneMachine = true
+	}
+
+	// Cluster API runs no control plane check on the in-place path, so we need to ensure the control plane is with the desired version
+	// before updating a worker machine.
+	if !isControlPlaneMachine {
+		isControlPlaneVersionAtLeast, reason, err := ipuv.isControlPlaneVersionAtLeast(ctx, cluster, desiredMachine.Spec.Version)
+		if err != nil {
+			log.Error(err, "Failed to check the control plane")
+			resp.Message = err.Error()
+			resp.Status = runtimehooksv1.ResponseStatusFailure
+			return
+		}
+		if !isControlPlaneVersionAtLeast {
+			log.Info("Waiting for the control plane before updating the worker", "reason", reason)
+			resp.Status = runtimehooksv1.ResponseStatusSuccess
+			resp.Message = "Waiting for the control plane: " + reason
+			resp.RetryAfterSeconds = 15
+			return
+		}
 	}
 
 	plan, err := autopilot.GetPlan(ctx, clientset)
@@ -384,4 +405,73 @@ func isMachineBootstrappedWithK0s(machine *clusterv1.Machine) bool {
 	}
 
 	return false
+}
+
+// isControlPlaneVersionAtLeast checks whether a control plane is already using the provided version.
+func (ipuv *Handler) isControlPlaneVersionAtLeast(ctx context.Context, cluster *clusterv1.Cluster, version string) (bool, string, error) {
+	if !cluster.Spec.ControlPlaneRef.IsDefined() {
+		return false, "", nil
+	}
+
+	controlPlane, err := external.GetObjectFromContractVersionedRef(ctx, ipuv.client, cluster.Spec.ControlPlaneRef, cluster.Namespace)
+	if err != nil {
+		return false, "", fmt.Errorf("error fetching control plane: %w", err)
+	}
+
+	return areControlPlaneReplicasRunningVersion(controlPlane, version)
+}
+
+// areControlPlaneReplicasRunningVersion checks if every replica is running the desired version.
+func areControlPlaneReplicasRunningVersion(controlPlane *unstructured.Unstructured, machineVersion string) (bool, string, error) {
+	statusVersion, _, err := unstructured.NestedString(controlPlane.Object, "status", "version")
+	if err != nil {
+		return false, "", err
+	}
+	if statusVersion == "" {
+		return false, "control plane has not reported status.version yet", nil
+	}
+	specVersion, _, err := unstructured.NestedString(controlPlane.Object, "spec", "version")
+	if err != nil {
+		return false, "", err
+	}
+
+	controlPlaneVersion, err := version.NewVersion(util.NormalizeK0sVersion(statusVersion))
+	if err != nil {
+		return false, "", fmt.Errorf("error parsing control plane status.version: %w", err)
+	}
+	desiredControlPlaneVersion, err := version.NewVersion(util.NormalizeK0sVersion(specVersion))
+	if err != nil {
+		return false, "", fmt.Errorf("error parsing control plane spec.version: %w", err)
+	}
+	desiredVersion, err := version.NewVersion(util.NormalizeK0sVersion(machineVersion))
+	if err != nil {
+		return false, "", fmt.Errorf("error parsing machine version: %w", err)
+	}
+
+	// At least one replica is running a version older than the desired machine version.
+	if controlPlaneVersion.LessThan(desiredVersion) {
+		return false, fmt.Sprintf("control plane runs %s, older than %s", statusVersion, machineVersion), nil
+	}
+	// Control plane is in the process of rolling out a new version.
+	if !controlPlaneVersion.Equal(desiredControlPlaneVersion) {
+		return false, fmt.Sprintf("control plane is rolling out from %s to %s", statusVersion, specVersion), nil
+	}
+
+	// Version alone can match while replicas are still updating, deleting or unavailable. Check the replica counts to
+	// ensure all replicas are ready, meaning the controlplane is fully updated.
+	replicas, _, err := unstructured.NestedInt64(controlPlane.Object, "spec", "replicas")
+	if err != nil {
+		return false, "", err
+	}
+	for _, field := range []string{"replicas", "upToDateReplicas", "availableReplicas"} {
+		count, _, err := unstructured.NestedInt64(controlPlane.Object, "status", field)
+		if err != nil {
+			return false, "", err
+		}
+		if count != replicas {
+			return false, fmt.Sprintf("control plane has %d/%d %s", count, replicas, field), nil
+		}
+	}
+
+	return true, "", nil
 }

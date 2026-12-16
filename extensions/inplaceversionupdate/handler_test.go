@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -60,6 +61,42 @@ func TestComputeDownloadURLPatch(t *testing.T) {
 				return
 			}
 			require.JSONEq(t, tt.want, string(patch))
+		})
+	}
+}
+
+func TestAreControlPlaneReplicasRunningVersion(t *testing.T) {
+	controlPlane := func(specVersion, statusVersion string, replicas, upToDate, available int64) *unstructured.Unstructured {
+		return &unstructured.Unstructured{Object: map[string]any{
+			"spec": map[string]any{"version": specVersion, "replicas": replicas},
+			"status": map[string]any{
+				"version":           statusVersion,
+				"replicas":          replicas,
+				"upToDateReplicas":  upToDate,
+				"availableReplicas": available,
+			},
+		}}
+	}
+
+	tests := []struct {
+		name          string
+		controlPlane  *unstructured.Unstructured
+		workerVersion string
+		ready         bool
+	}{
+		{name: "controllers not upgraded yet", controlPlane: controlPlane("v1.37.2+k0s.1", "v1.36.3+k0s.1", 3, 0, 3), workerVersion: "v1.37.2+k0s.1"},
+		{name: "recreate one replica short", controlPlane: controlPlane("v1.37.2+k0s.1", "v1.37.2+k0s.1", 3, 2, 2), workerVersion: "v1.37.2+k0s.1"},
+		{name: "control plane rolling out to a newer version", controlPlane: controlPlane("v1.38.0+k0s.0", "v1.37.2+k0s.1", 3, 0, 3), workerVersion: "v1.37.2+k0s.1"},
+		{name: "no status.version", controlPlane: controlPlane("v1.37.2+k0s.1", "", 3, 3, 3), workerVersion: "v1.37.2+k0s.1"},
+		{name: "control plane upgraded", controlPlane: controlPlane("v1.37.2+k0s.1", "v1.37.2+k0s.1", 3, 3, 3), workerVersion: "v1.37.2+k0s.1", ready: true},
+		{name: "worker older than control plane", controlPlane: controlPlane("v1.37.2+k0s.1", "v1.37.2+k0s.1", 3, 3, 3), workerVersion: "v1.36.3+k0s.1", ready: true},
+		{name: "versions in dash format", controlPlane: controlPlane("v1.37.2-k0s.1", "v1.37.2+k0s.1", 3, 3, 3), workerVersion: "v1.37.2-k0s.1", ready: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ready, reason, err := areControlPlaneReplicasRunningVersion(tt.controlPlane, tt.workerVersion)
+			require.NoError(t, err)
+			require.Equal(t, tt.ready, ready, reason)
 		})
 	}
 }
