@@ -18,11 +18,11 @@ package infrastructure
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
 	"fmt"
 	"path/filepath"
 
 	"github.com/go-logr/logr"
+	"github.com/k0sproject/k0smotron/internal/md5sum"
 
 	batchv1 "k8s.io/api/batch/v1"
 	v1 "k8s.io/api/core/v1"
@@ -219,5 +219,5 @@ func (p *JobProvisioner) Cleanup(_ context.Context, mode RemoteMachineMode) erro
 }
 
 func genFileName(filePath string) string {
-	return fmt.Sprintf("%s-%x", filepath.Base(filePath), md5.Sum([]byte(filePath)))
+	return fmt.Sprintf("%s-%x", filepath.Base(filePath), md5sum.Sum([]byte(filePath)))
 }

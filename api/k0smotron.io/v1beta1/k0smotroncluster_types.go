@@ -17,10 +17,10 @@ limitations under the License.
 package v1beta1
 
 import (
-	"crypto/md5"
 	"fmt"
 	"strings"
 
+	"github.com/k0sproject/k0smotron/internal/md5sum"
 	"github.com/k0sproject/version"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
@@ -558,7 +558,7 @@ func (kmc *Cluster) getObjectName(pattern string) string {
 
 func shortName(name string) string {
 	if len(name) > kubeNameLengthLimit {
-		return fmt.Sprintf("%s-%s", name[:kubeNameLengthLimit-6], fmt.Sprintf("%x", md5.Sum([]byte(name)))[:5])
+		return fmt.Sprintf("%s-%s", name[:kubeNameLengthLimit-6], fmt.Sprintf("%x", md5sum.Sum([]byte(name)))[:5])
 	}
 	return name
 }

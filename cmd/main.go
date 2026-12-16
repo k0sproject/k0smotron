@@ -17,12 +17,12 @@ limitations under the License.
 package main
 
 import (
-	"crypto/md5"
 	"crypto/tls"
 	"flag"
 	"fmt"
 	"os"
 
+	"github.com/k0sproject/k0smotron/internal/md5sum"
 	"github.com/spf13/pflag"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -196,7 +196,7 @@ func main() {
 		Metrics:                metricsOpts,
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       fmt.Sprintf("%x.k0smotron.io", md5.Sum([]byte(enabledController))),
+		LeaderElectionID:       fmt.Sprintf("%x.k0smotron.io", md5sum.Sum([]byte(enabledController))),
 		Cache:                  cacheOptions,
 		Client: client.Options{
 			Cache: &client.CacheOptions{
