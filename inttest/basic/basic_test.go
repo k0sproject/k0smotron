@@ -83,7 +83,7 @@ func (s *BasicSuite) TestK0sGetsUp() {
 	err = wait.PollImmediateUntilWithContext(s.Context(), 100*time.Millisecond, func(_ context.Context) (bool, error) {
 		pod, err := kc.CoreV1().Pods("kmc-test").Get(s.Context(), "kmc-kmc-test-0", metav1.GetOptions{})
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return pod.Spec.Containers[0].Resources.Requests.Cpu().String() == "200m", nil

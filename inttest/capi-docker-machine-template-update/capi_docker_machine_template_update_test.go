@@ -121,7 +121,7 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, "docker-test-cluster-docker-test", "default", s.client)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		if len(machines) != 3 {
@@ -131,7 +131,7 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 		for _, m := range machines {
 			output, err := exec.CommandContext(ctx, "docker", "exec", m.GetName(), "k0s", "status").Output()
 			if err != nil {
-				return false, nil
+				return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 			}
 
 			if !strings.Contains(string(output), "Version:") {
@@ -147,7 +147,7 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		err = kmcKC.RESTClient().Get().AbsPath("/apis/autopilot.k0sproject.io/v1beta2/controlnodes").Do(ctx).Into(&cnList)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return len(cnList.Items) == 3, nil
@@ -162,7 +162,7 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, "docker-test-cluster-docker-test", "default", s.client)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		if len(machines) != 3 {
@@ -172,7 +172,7 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 		for _, m := range machines {
 			output, err := exec.CommandContext(ctx, "docker", "exec", m.GetName(), "k0s", "status").Output()
 			if err != nil {
-				return false, nil
+				return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 			}
 
 			if !strings.Contains(string(output), "Version: v1.30.2") {
@@ -189,12 +189,12 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 		var existingPlan unstructured.Unstructured
 		err = kmcKC.RESTClient().Get().AbsPath("/apis/autopilot.k0sproject.io/v1beta2/plans/autopilot").Do(ctx).Into(&existingPlan)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		state, _, err := unstructured.NestedString(existingPlan.Object, "status", "state")
 		if err != nil {
-			return false, nil
+			return false, err
 		}
 
 		return state == "Completed", nil
@@ -206,7 +206,7 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, "docker-test-cluster-docker-test", "default", s.client)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		if len(machines) != 3 {
@@ -216,7 +216,7 @@ func (s *CAPIControlPlaneDockerDownScalingSuite) TestCAPIControlPlaneDockerDownS
 		for _, m := range machines {
 			output, err := exec.CommandContext(ctx, "docker", "exec", m.GetName(), "k0s", "status").Output()
 			if err != nil {
-				return false, nil
+				return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 			}
 
 			if !strings.Contains(string(output), "Version: v1.31") {

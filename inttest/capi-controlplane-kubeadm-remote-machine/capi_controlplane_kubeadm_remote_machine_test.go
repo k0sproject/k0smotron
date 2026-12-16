@@ -143,7 +143,7 @@ func (s *KubeadmRemoteMachineSuite) TestKubeadmControlPlaneOnRemoteMachine() {
 	err := wait.PollImmediateUntilWithContext(ctx, 5*time.Second, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, kcpName, "default", s.client)
 		if err != nil || len(machines) != 1 {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		controlPlaneMachineName = machines[0].GetName()
 
@@ -172,7 +172,7 @@ func (s *KubeadmRemoteMachineSuite) TestKubeadmControlPlaneOnRemoteMachine() {
 	err = wait.PollUntilContextCancel(ctx, time.Second, true, func(_ context.Context) (done bool, err error) {
 		node, err := s.getNode(nodeContainer)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		if node.Spec.ProviderID != expectedProviderID {
 			return false, nil

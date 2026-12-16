@@ -120,7 +120,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreateSingle) TestCAPIControlPlaneDockerD
 	err = wait.PollImmediateUntilWithContext(s.ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, "docker-test-cluster-docker-test", "default", s.client)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		if len(machines) != 1 {
@@ -129,7 +129,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreateSingle) TestCAPIControlPlaneDockerD
 
 		output, err := exec.CommandContext(ctx, "docker", "exec", machines[0].GetName(), "k0s", "status").Output()
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return strings.Contains(string(output), "Version:"), nil
@@ -148,7 +148,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreateSingle) TestCAPIControlPlaneDockerD
 		newNodeIDs, err := util.GetControlPlaneNodesIDs(ctx, "docker-test-cluster-docker-test-")
 
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return len(newNodeIDs) == 2, nil
@@ -161,7 +161,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreateSingle) TestCAPIControlPlaneDockerD
 		nodeIDs, err := util.GetControlPlaneNodesIDs(ctx, "docker-test-cluster-docker-test-")
 
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return len(nodeIDs) == 1, nil
@@ -172,7 +172,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreateSingle) TestCAPIControlPlaneDockerD
 	err = wait.PollImmediateUntilWithContext(s.ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, "docker-test-cluster-docker-test", "default", s.client)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		if len(machines) != 1 {
@@ -181,7 +181,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreateSingle) TestCAPIControlPlaneDockerD
 
 		output, err := exec.CommandContext(ctx, "docker", "exec", machines[0].GetName(), "k0s", "status").CombinedOutput()
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return strings.Contains(string(output), "Version: v1.30.1"), nil

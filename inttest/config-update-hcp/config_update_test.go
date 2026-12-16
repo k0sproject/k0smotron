@@ -92,7 +92,7 @@ func (s *ConfigUpdateSuite) TestK0sGetsUp() {
 	err = wait.PollImmediateUntilWithContext(s.Context(), 1*time.Second, func(_ context.Context) (bool, error) {
 		cm, err := kmcKC.CoreV1().ConfigMaps("kube-system").Get(s.Context(), "kube-router-cfg", metav1.GetOptions{})
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return strings.Contains(cm.Data["cni-conf.json"], `"mtu": 1300`), nil

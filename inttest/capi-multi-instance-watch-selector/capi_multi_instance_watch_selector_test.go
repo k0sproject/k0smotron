@@ -186,11 +186,11 @@ func (s *CAPIMultiInstanceWatchSelectorSuite) verifyReplicaCountingIsNamespaceSc
 	err := wait.PollUntilContextTimeout(s.ctx, 3*time.Second, 90*time.Second, true, func(ctx context.Context) (bool, error) {
 		reported, err := s.getReportedControlPlaneReplicas(ctx, testResourceNamespace)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		ownNamespaceCount, err := s.countControlPlanePods(ctx, testResourceNamespace)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		if reported > ownNamespaceCount {
 			return false, fmt.Errorf("control plane reported %d replicas but only %d control-plane pods exist in %q: %d pods leaked from another namespace", reported, ownNamespaceCount, testResourceNamespace, reported-ownNamespaceCount)
@@ -429,7 +429,7 @@ func (s *CAPIMultiInstanceWatchSelectorSuite) getK0smotronControlPlaneReconcileC
 	err = wait.PollUntilContextTimeout(ctx, 500*time.Millisecond, 10*time.Second, true, func(_ context.Context) (bool, error) {
 		body, err = fetchMetricsBody(ctx, localPort)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		return true, nil
 	})

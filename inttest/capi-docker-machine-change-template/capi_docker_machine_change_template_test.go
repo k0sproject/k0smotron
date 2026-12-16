@@ -126,7 +126,7 @@ func (s *CAPIDevMachineChangeTemplate) TestCAPIControlPlaneDockerDownScaling() {
 		nodeIDs, err = util.GetControlPlaneNodesIDs(ctx, "docker-test-")
 
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return len(nodeIDs) == 3, nil
@@ -140,7 +140,7 @@ func (s *CAPIDevMachineChangeTemplate) TestCAPIControlPlaneDockerDownScaling() {
 		err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 			output, err := exec.CommandContext(ctx, "docker", "exec", node, "k0s", "status").Output()
 			if err != nil {
-				return false, nil
+				return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 			}
 
 			return strings.Contains(string(output), "Version:"), nil
@@ -162,7 +162,7 @@ func (s *CAPIDevMachineChangeTemplate) TestCAPIControlPlaneDockerDownScaling() {
 			Do(s.ctx).
 			Into(&obj)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		for _, item := range obj.Items {
@@ -189,7 +189,7 @@ func (s *CAPIDevMachineChangeTemplate) TestCAPIControlPlaneDockerDownScaling() {
 			Do(s.ctx).
 			Into(&obj)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		for _, item := range obj.Items {

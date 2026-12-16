@@ -133,7 +133,7 @@ func (s *CAPIControlPlaneDockerSuite) TestCAPIControlPlaneDocker() {
 	err = wait.PollImmediateUntilWithContext(s.ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, "docker-test", "default", s.client)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		if len(machines) != 3 {
@@ -144,7 +144,7 @@ func (s *CAPIControlPlaneDockerSuite) TestCAPIControlPlaneDocker() {
 			nodeName := fmt.Sprintf("docker-test-cluster-%s", machines[i].GetName())
 			output, err := exec.CommandContext(ctx, "docker", "exec", nodeName, "k0s", "status").Output()
 			if err != nil {
-				return false, nil
+				return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 			}
 
 			if !strings.Contains(string(output), "Version:") {
@@ -209,7 +209,7 @@ func (s *CAPIControlPlaneDockerSuite) TestCAPIControlPlaneDocker() {
 			Do(s.ctx).
 			Into(&obj)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		// We expect 4 machines: 3 control plane and 1 worker

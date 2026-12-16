@@ -24,6 +24,7 @@ linters:
     - errorlint
     - testifylint
     - noctx
+    - nilerr
   settings:
     forbidigo:
       analyze-types: false
