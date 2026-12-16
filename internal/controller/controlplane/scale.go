@@ -492,7 +492,7 @@ func isLatestMachineAwaitingRemediation(scope *controlplane) bool {
 	if _, ok := scope.kcp.Annotations[cpv1beta2.RemediationInProgressAnnotation]; !ok {
 		return false
 	}
-	if scope.hasMachinesWithOnlyVersionOutdated && isVersionInPlaceEnabled(scope.kcp) {
+	if scope.hasOnlyInplaceTriggers && isVersionInPlaceEnabled(scope.kcp) {
 		return false
 	}
 	if scope.activeMachines.Len()+scope.deletedMachines.Len() >= int(scope.kcp.Spec.Replicas) {

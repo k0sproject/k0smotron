@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	kutil "github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -40,6 +41,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/go-logr/logr"
+	bootstrapv2 "github.com/k0sproject/k0smotron/v2/api/bootstrap/v1beta2"
 	cpv1beta2 "github.com/k0sproject/k0smotron/v2/api/controlplane/v1beta2"
 	"github.com/k0sproject/version"
 )
@@ -472,36 +474,46 @@ func setScalingConditions(controlplane *controlplane) {
 }
 
 // versionMatches checks if the machine version matches the kcp version taking the possibly missing suffix into account
-func versionMatches(machine *clusterv1.Machine, ver string) bool {
+func versionMatches(currentVersion, desiredVersion string) bool {
 
-	if machine.Spec.Version == "" {
+	if currentVersion == "" {
 		return false
 	}
 
-	if machine.Spec.Version == ver {
+	if currentVersion == desiredVersion {
 		return true
 	}
 
-	machineVersion := machine.Spec.Version
-	kcpVersion := ver
-
 	// If either of the versions is missing the suffix, we need to add it
 	// But take the suffix from kcp version if present
-	kcpSuffix := getVersionSuffix(kcpVersion)
+	kcpSuffix := getVersionSuffix(desiredVersion)
 	if kcpSuffix == "" {
 		kcpSuffix = "k0s.0"
-		kcpVersion = kcpVersion + "+" + kcpSuffix
+		desiredVersion = desiredVersion + "+" + kcpSuffix
 	}
-
-	if machineSuffix := getVersionSuffix(machineVersion); machineSuffix == "" {
-		machineVersion = machineVersion + "+" + kcpSuffix
+	if machineSuffix := getVersionSuffix(currentVersion); machineSuffix == "" {
+		currentVersion = currentVersion + "+" + kcpSuffix
 	}
 
 	// Compare the versions
-	vMachine := version.MustParse(machineVersion)
-	vKCP := version.MustParse(kcpVersion)
+	vMachine := version.MustParse(currentVersion)
+	vKCP := version.MustParse(desiredVersion)
 
 	return vKCP.Equal(vMachine)
+}
+
+func downloadURLMatches(bootstrapConfig *bootstrapv2.K0sControllerConfig, desiredURL string) bool {
+	if bootstrapConfig == nil {
+		return false
+	}
+	if desiredURL == "" {
+		desiredURL = util.DefaultK0sDownloadURL
+	}
+	currentURL := bootstrapConfig.Spec.DownloadURL
+	if currentURL == "" {
+		currentURL = util.DefaultK0sDownloadURL
+	}
+	return currentURL == desiredURL
 }
 
 // initialized reports whether the control plane has ever been reachable. Takes the

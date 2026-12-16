@@ -1379,7 +1379,7 @@ func TestReconcileMachinesInPlaceUpdateUnreachableClusterDoesNotScale(t *testing
 		require.NoError(t, err)
 		require.False(t, conditions.IsTrue(controlplane.kcp, cpv1beta2.ControlPlaneAvailableCondition),
 			"the fixture must leave the control plane unavailable or this proves nothing")
-		require.True(t, controlplane.hasMachinesWithOnlyVersionOutdated,
+		require.True(t, controlplane.hasOnlyInplaceTriggers,
 			"the fixture must have an in place update pending or this proves nothing")
 
 		res, err := r.reconcileMachines(ctx, controlplane)
