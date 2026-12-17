@@ -96,8 +96,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreate) TestCAPIControlPlaneDockerDownSca
 	s.T().Log("cluster objects applied, waiting for cluster to be ready")
 
 	var localPort int
-	// nolint:staticcheck
-	err := wait.PollImmediateUntilWithContext(s.ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
+	err := wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		var portErr error
 		localPort, portErr = getLBPort(ctx, "docker-test-lb")
 		if portErr != nil {
@@ -112,8 +111,7 @@ func (s *CAPIDevMachineTemplateUpdateRecreate) TestCAPIControlPlaneDockerDownSca
 	kmcKC, err := util.GetKMCClientSet(s.ctx, s.client, "docker-test", "default", localPort)
 	s.Require().NoError(err)
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(s.ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		b, _ := s.client.RESTClient().
 			Get().
 			AbsPath("/healthz").

@@ -139,8 +139,7 @@ func (s *KubeadmRemoteMachineSuite) TestKubeadmControlPlaneOnRemoteMachine() {
 
 	expectedProviderID := fmt.Sprintf("remote-machine://%s:22", workerIP)
 	controlPlaneMachineName := ""
-	// nolint:staticcheck
-	err := wait.PollImmediateUntilWithContext(ctx, 5*time.Second, func(ctx context.Context) (bool, error) {
+	err := wait.PollUntilContextCancel(ctx, 5*time.Second, true, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, kcpName, "default", s.client)
 		if err != nil || len(machines) != 1 {
 			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
