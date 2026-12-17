@@ -79,8 +79,7 @@ func (s *BasicSuite) TestK0sGetsUp() {
 	s.T().Log("updating k0smotron cluster")
 	s.updateK0smotronCluster(s.Context(), rc)
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(s.Context(), 100*time.Millisecond, func(ctx context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(s.Context(), 100*time.Millisecond, true, func(ctx context.Context) (bool, error) {
 		pod, err := kc.CoreV1().Pods("kmc-test").Get(ctx, "kmc-kmc-test-0", metav1.GetOptions{})
 		if err != nil {
 			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
@@ -162,8 +161,7 @@ func (s *BasicSuite) checkClusterStatus(ctx context.Context, rc *rest.Config) {
 	crdRestClient, err := rest.UnversionedRESTClientFor(&crdConfig)
 	s.Require().NoError(err)
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		var kmc km.Cluster
 		err = crdRestClient.
 			Get().
