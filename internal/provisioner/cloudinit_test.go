@@ -71,8 +71,14 @@ func TestCustomCloudInit(t *testing.T) {
 		Commands: []string{
 			"echo 'hello world'",
 		},
-		CustomUserData: `runcmd:
+		CustomUserData: `#cloud-config
+packages:
+  - htop
+runcmd:
   - echo 'custom cloud init'
+write_files:
+  - path: /etc/example
+    content: "1\n"
 `,
 	}
 
@@ -90,13 +96,43 @@ write_files:
   - path: /etc/hosts
     content: foobar
     permissions: "0644"
+  - path: /etc/example
+    content: "1\n"
+runcmd:
+  - echo 'hello world'
+  - echo 'custom cloud init'
+#cloud-config
+packages:
+  - htop
+`, s)
+}
+
+func TestCustomCloudInitNotMergeable(t *testing.T) {
+	p := &CloudInitProvisioner{}
+	input := func(custom string) *InputProvisionData {
+		return &InputProvisionData{Commands: []string{"echo 'hello world'"}, CustomUserData: custom}
+	}
+
+	// Jinja without generated keys is appended verbatim.
+	b, err := p.ToProvisionData(input("bootcmd:\n  - echo {{ v1.local_hostname }}\n"))
+	require.NoError(t, err)
+	assert.Equal(t, `## template: jinja
+#cloud-config
+write_files: []
 runcmd:
   - echo 'hello world'
 
 #cloud-config
-runcmd:
-  - echo 'custom cloud init'
-`, s)
+bootcmd:
+  - echo {{ v1.local_hostname }}
+`, string(b))
+
+	// Jinja with a generated key cannot be merged.
+	_, err = p.ToProvisionData(input("runcmd:\n{% for c in cmds %}\n  - {{ c }}\n{% endfor %}\n"))
+	require.ErrorContains(t, err, "must be plain YAML")
+
+	_, err = p.ToProvisionData(input("runcmd: echo hi\n"))
+	require.ErrorContains(t, err, "runcmd must be a list")
 }
 
 func TestCustomCloudInitWithVars(t *testing.T) {

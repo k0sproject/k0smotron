@@ -17,7 +17,9 @@ package provisioner
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -61,32 +63,77 @@ func (c *CloudInitProvisioner) ToProvisionData(input *InputProvisionData) ([]byt
 			_, _ = b.WriteString("{% set " + string(k) + " = '" + strings.ReplaceAll(v, `"`, `\"`) + "' %}\n")
 		}
 		writeFilesVars(&b, input.Files)
+		_, _ = b.WriteString(input.CustomUserData)
 	} else {
+		merged, err := mergeCustomUserData(input)
+		if err != nil {
+			return nil, err
+		}
+		var doc any = input
+		if merged != nil {
+			doc = merged
+		}
 		// Marshal the data
 		enc := yaml.NewEncoder(&b)
 		enc.SetIndent(2)
 		// Encode already flushes the document; Close only ends the stream.
 		defer func() { _ = enc.Close() }()
-		err = enc.Encode(input)
+		err = enc.Encode(doc)
 		if err != nil {
 			return nil, err
 		}
-	}
-
-	if input.CustomUserData != "" {
-		if !featuregate.IsEnabled(featuregate.CloudInitVars) {
-			_, err = b.WriteString("\n#cloud-config\n")
-			if err != nil {
-				return nil, err
-			}
-		}
-		_, err = b.WriteString(input.CustomUserData)
-		if err != nil {
-			return nil, err
+		if merged == nil && input.CustomUserData != "" {
+			_, _ = b.WriteString("\n#cloud-config\n" + input.CustomUserData)
 		}
 	}
 
 	return b.Bytes(), nil
+}
+
+var generatedKeys = regexp.MustCompile(`(?m)^(write_files|runcmd)\s*:`)
+
+// mergeCustomUserData appends the custom write_files and runcmd to the
+// generated ones, since one document holding a key twice keeps only the last.
+// It returns nil for custom user data that is not a plain YAML mapping, such
+// as Jinja, which is then appended verbatim.
+func mergeCustomUserData(input *InputProvisionData) (*yaml.Node, error) {
+	var custom yaml.Node
+	if strings.Contains(input.CustomUserData, "{{") || strings.Contains(input.CustomUserData, "{%") ||
+		yaml.Unmarshal([]byte(input.CustomUserData), &custom) != nil ||
+		len(custom.Content) == 0 || custom.Content[0].Kind != yaml.MappingNode {
+		if generatedKeys.MatchString(input.CustomUserData) {
+			return nil, errors.New("custom user data that sets write_files or runcmd must be plain YAML, not Jinja: use files, preK0sCommands and postK0sCommands instead")
+		}
+		return nil, nil
+	}
+
+	var out yaml.Node
+	if err := out.Encode(input); err != nil {
+		return nil, err
+	}
+	generated := map[string]*yaml.Node{}
+	for i := 0; i+1 < len(out.Content); i += 2 {
+		generated[out.Content[i].Value] = out.Content[i+1]
+	}
+
+	m := custom.Content[0]
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key, value := m.Content[i], m.Content[i+1]
+		list, ok := generated[key.Value]
+		if !ok {
+			out.Content = append(out.Content, key, value)
+			continue
+		}
+		switch {
+		case value.ShortTag() == "!!null":
+		case value.Kind == yaml.SequenceNode:
+			list.Content = append(list.Content, value.Content...)
+			list.Style = 0 // an empty generated list is in flow style
+		default:
+			return nil, fmt.Errorf("custom user data: %s must be a list", key.Value)
+		}
+	}
+	return &out, nil
 }
 
 // GetFormat returns the format 'cloud-config' of the provisioner.
