@@ -26,7 +26,7 @@ regex==2026.12.10
 requests==2.34.2
 six==1.17.0
 termcolor==3.4.0
-urllib3==2.8.0
+urllib3==2.8.1
 verspec==0.2.1
 watchdog==7.1.1
 mkdocs-ezglossary-plugin==2.1.0
