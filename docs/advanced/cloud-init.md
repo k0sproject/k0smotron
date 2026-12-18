@@ -13,8 +13,8 @@ This is useful when you need to:
 #### How it works
 
 - k0smotron generates the base cloud-init for the node (files, commands, etc.).
-- If `spec.customUserDataRef` is set on the bootstrap object, its content is appended to the user data.
-- On bootstrap, cloud-init [merges](https://cloudinit.readthedocs.io/en/latest/reference/merging.html) user-data.
+- If `spec.customUserDataRef` is set on the bootstrap object, its content is merged into the generated cloud-config: its `write_files` and `runcmd` entries are appended to k0smotron's.
+- Custom user data using Jinja is appended as text and must not set `write_files` or `runcmd`; use `files`, `preK0sCommands` and `postK0sCommands` instead.
 
 Example (Controller):
 
