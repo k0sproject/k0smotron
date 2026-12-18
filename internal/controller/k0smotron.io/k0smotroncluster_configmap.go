@@ -26,7 +26,6 @@ import (
 	"github.com/imdario/mergo"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"sigs.k8s.io/cluster-api/controllers/remote"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -35,7 +34,6 @@ import (
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	kcontrollerutil "github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	"github.com/k0sproject/k0smotron/v2/internal/util"
-	capiutil "sigs.k8s.io/cluster-api/util"
 )
 
 const kineDataSourceURLPlaceholder = "__K0SMOTRON_KINE_DATASOURCE_URL_PLACEHOLDER__"
@@ -150,12 +148,12 @@ func (scope *kmcScope) reconcileK0sConfig(ctx context.Context, kmc *km.Cluster, 
 func reconcileDynamicConfig(ctx context.Context, kmc *km.Cluster, k0sConfig map[string]any, c client.Client) error {
 	u := unstructured.Unstructured{Object: k0sConfig}
 
-	chCS, err := remote.NewClusterClient(ctx, "k0smotron", c, capiutil.ObjectKey(kmc))
+	workloadClient, err := kcontrollerutil.GetControllerRuntimeClient(ctx, c, nil, nil, client.ObjectKeyFromObject(kmc))
 	if err != nil {
 		return fmt.Errorf("failed to create workload cluster client: %w", err)
 	}
 
-	return util.ReconcileDynamicConfig(ctx, chCS, u)
+	return util.ReconcileDynamicConfig(ctx, workloadClient, u)
 }
 
 func genSANs(kmc *km.Cluster, c client.Client) ([]string, error) {
