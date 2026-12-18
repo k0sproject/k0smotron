@@ -79,9 +79,8 @@ func (s *ScalingSuite) TestK0sGetsUp() {
 	s.T().Log("scaling up k0smotron cluster")
 	s.scaleK0smotronCluster(s.Context(), rc, 2)
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(s.Context(), 1*time.Second, func(_ context.Context) (bool, error) {
-		cpSts, err := kc.AppsV1().StatefulSets("default").Get(s.Context(), "kmc-scaling", metav1.GetOptions{})
+	err = wait.PollUntilContextCancel(s.Context(), 1*time.Second, true, func(ctx context.Context) (bool, error) {
+		cpSts, err := kc.AppsV1().StatefulSets("default").Get(ctx, "kmc-scaling", metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
@@ -89,11 +88,10 @@ func (s *ScalingSuite) TestK0sGetsUp() {
 		return cpSts.Status.Replicas == 2, nil
 	})
 	s.Require().NoError(err)
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(s.Context(), 1*time.Second, func(_ context.Context) (bool, error) {
-		etcdSts, err := kc.AppsV1().StatefulSets("default").Get(s.Context(), "kmc-scaling-etcd", metav1.GetOptions{})
+	err = wait.PollUntilContextCancel(s.Context(), 1*time.Second, true, func(ctx context.Context) (bool, error) {
+		etcdSts, err := kc.AppsV1().StatefulSets("default").Get(ctx, "kmc-scaling-etcd", metav1.GetOptions{})
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return etcdSts.Status.Replicas == 3, nil
@@ -111,11 +109,10 @@ func (s *ScalingSuite) TestK0sGetsUp() {
 	s.Require().NoError(common.WaitForStatefulSet(s.Context(), kc, "kmc-scaling", "default"))
 	s.Require().NoError(common.WaitForStatefulSet(s.Context(), kc, "kmc-scaling-etcd", "default"))
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(s.Context(), 1*time.Second, func(_ context.Context) (bool, error) {
-		sts, err := kc.AppsV1().StatefulSets("default").Get(s.Context(), "kmc-scaling", metav1.GetOptions{})
+	err = wait.PollUntilContextCancel(s.Context(), 1*time.Second, true, func(ctx context.Context) (bool, error) {
+		sts, err := kc.AppsV1().StatefulSets("default").Get(ctx, "kmc-scaling", metav1.GetOptions{})
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return sts.Status.Replicas == 1, nil
@@ -154,8 +151,7 @@ func (s *ScalingSuite) checkClusterStatus(ctx context.Context, rc *rest.Config) 
 	crdRestClient, err := rest.UnversionedRESTClientFor(&crdConfig)
 	s.Require().NoError(err)
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		var kmc km.Cluster
 		err = crdRestClient.
 			Get().

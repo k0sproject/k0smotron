@@ -106,11 +106,11 @@ func (s *CAPIDevMachineChangeArgs) TestCAPIControlPlaneDockerDownScaling() {
 	kmcKC, err := util.GetKMCClientSet(s.ctx, s.client, "docker-test", "default", localPort)
 	s.Require().NoError(err)
 
-	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(_ context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		b, _ := s.client.RESTClient().
 			Get().
 			AbsPath("/healthz").
-			DoRaw(context.Background())
+			DoRaw(ctx)
 
 		return string(b) == "ok", nil
 	})
@@ -122,7 +122,7 @@ func (s *CAPIDevMachineChangeArgs) TestCAPIControlPlaneDockerDownScaling() {
 		nodeIDs, err = util.GetControlPlaneNodesIDs(ctx, "docker-test-")
 
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return len(nodeIDs) == 3, nil
@@ -136,7 +136,7 @@ func (s *CAPIDevMachineChangeArgs) TestCAPIControlPlaneDockerDownScaling() {
 		err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 			output, err := exec.CommandContext(ctx, "docker", "exec", node, "k0s", "status").Output()
 			if err != nil {
-				return false, nil
+				return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 			}
 
 			return strings.Contains(string(output), "Version:"), nil
@@ -150,21 +150,21 @@ func (s *CAPIDevMachineChangeArgs) TestCAPIControlPlaneDockerDownScaling() {
 	s.T().Log("updating cluster objects")
 	s.updateClusterObjects()
 
-	err = wait.PollUntilContextCancel(s.ctx, 100*time.Millisecond, true, func(_ context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(s.ctx, 100*time.Millisecond, true, func(ctx context.Context) (bool, error) {
 		var obj unstructured.UnstructuredList
 		err := s.client.RESTClient().
 			Get().
 			AbsPath("/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/default/k0scontrollerconfigs").
-			Do(s.ctx).
+			Do(ctx).
 			Into(&obj)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		for _, item := range obj.Items {
 			args, _, err := unstructured.NestedStringSlice(item.Object, "spec", "args")
 			if err != nil {
-				return false, nil
+				return false, err
 			}
 			if !slices.Contains(args, "--debug") {
 				return false, nil
@@ -175,11 +175,11 @@ func (s *CAPIDevMachineChangeArgs) TestCAPIControlPlaneDockerDownScaling() {
 	})
 	s.Require().NoError(err)
 
-	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(_ context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(s.ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		b, _ := s.client.RESTClient().
 			Get().
 			AbsPath("/healthz").
-			DoRaw(context.Background())
+			DoRaw(ctx)
 
 		return string(b) == "ok", nil
 	})

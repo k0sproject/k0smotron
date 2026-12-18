@@ -173,8 +173,7 @@ func selectorTargetsMachine(selector string, machineName string) (bool, error) {
 }
 
 func getDesiredDownloadURL(ctx context.Context, c client.Client, configRef clusterv1.ContractVersionedObjectReference, isControlPlane bool, machine *clusterv1.Machine) (string, error) {
-	downloadURL := ""
-
+	var downloadURL string
 	if isControlPlane {
 		// Retrieve download URL from the control plane resource
 		cpName, ok := machine.Labels[clusterv1.MachineControlPlaneNameLabel]

@@ -98,7 +98,7 @@ func (s *CAPIControlPlaneDockerEtcdHealthSuite) TestCAPIControlPlaneDockerEtcdHe
 	s.Require().NoError(wait.PollUntilContextCancel(s.ctx, 5*time.Second, true, func(ctx context.Context) (bool, error) {
 		members, err := s.etcdMembers(ctx, s.kmcKC)
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		if len(members) != 3 {
 			return false, nil
@@ -149,7 +149,7 @@ func (s *CAPIControlPlaneDockerEtcdHealthSuite) TestCAPIControlPlaneDockerEtcdHe
 		func(ctx context.Context) (bool, error) {
 			machines, err := util.GetControlPlaneMachinesByKcpName(ctx, kcpName, "default", s.client)
 			if err != nil {
-				return false, nil
+				return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 			}
 
 			return len(machines) == 2, nil
@@ -160,7 +160,7 @@ func (s *CAPIControlPlaneDockerEtcdHealthSuite) waitForEtcdCondition(name string
 	return wait.PollUntilContextTimeout(s.ctx, 5*time.Second, 10*time.Minute, true, func(ctx context.Context) (bool, error) {
 		machines, err := util.GetControlPlaneMachinesByKcpName(ctx, kcpName, "default", s.client)
 		if err != nil || len(machines) == 0 {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		matched := 0

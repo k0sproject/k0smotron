@@ -88,11 +88,10 @@ func (s *ConfigUpdateSuite) TestK0sGetsUp() {
 	s.T().Log("updating k0smotron cluster")
 	s.updateK0smotronCluster(s.Context(), rc)
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(s.Context(), 1*time.Second, func(_ context.Context) (bool, error) {
-		cm, err := kmcKC.CoreV1().ConfigMaps("kube-system").Get(s.Context(), "kube-router-cfg", metav1.GetOptions{})
+	err = wait.PollUntilContextCancel(s.Context(), 1*time.Second, true, func(ctx context.Context) (bool, error) {
+		cm, err := kmcKC.CoreV1().ConfigMaps("kube-system").Get(ctx, "kube-router-cfg", metav1.GetOptions{})
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return strings.Contains(cm.Data["cni-conf.json"], `"mtu": 1300`), nil
@@ -122,8 +121,7 @@ func (s *ConfigUpdateSuite) checkClusterStatus(ctx context.Context, rc *rest.Con
 	crdRestClient, err := rest.UnversionedRESTClientFor(&crdConfig)
 	s.Require().NoError(err)
 
-	// nolint:staticcheck
-	err = wait.PollImmediateUntilWithContext(ctx, 1*time.Second, func(ctx context.Context) (bool, error) {
+	err = wait.PollUntilContextCancel(ctx, 1*time.Second, true, func(ctx context.Context) (bool, error) {
 		var kmc km.Cluster
 		err = crdRestClient.
 			Get().
