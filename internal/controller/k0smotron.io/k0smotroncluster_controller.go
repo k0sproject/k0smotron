@@ -196,6 +196,7 @@ func (scope *kmcScope) reconcileResource(ctx context.Context, kmc *km.Cluster, o
 // +kubebuilder:rbac:groups=k0smotron.io,resources=clusters/scale,verbs=get;update;patch
 // +kubebuilder:rbac:groups=k0smotron.io,resources=clusters/finalizers,verbs=update
 // +kubebuilder:rbac:groups=core,resources=configmaps,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=core,resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=core,resources=nodes,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core,resources=secrets/finalizers,verbs=update
@@ -270,7 +271,11 @@ func (r *ClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (re
 
 			// Objects referenced by the Cluster live in the management cluster, but the workloads run in the remote host cluster.
 			if kmc.Spec.RemoteHostCluster.SyncReferencedObjects {
-				if err := kutil.SyncReferencedObjects(ctx, r.Client, kmcScope.client, kmc, kmcScope.externalOwner); err != nil {
+				conflicts, err := kutil.SyncReferencedObjects(ctx, r.Client, kmcScope.client, kmc, kmcScope.externalOwner)
+				for _, conflict := range conflicts {
+					r.Recorder.Event(kmc, corev1.EventTypeWarning, "ReferencedObjectNotSynced", conflict)
+				}
+				if err != nil {
 					logger.Error(err, "Error syncing referenced objects to remote cluster")
 					return ctrl.Result{}, err
 				}
