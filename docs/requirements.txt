@@ -20,7 +20,7 @@ Pygments==2.21.0
 pymdown-extensions==14.0
 pyparsing==3.3.3
 python-dateutil==4.0.0
-PyYAML==6.0.4
+PyYAML==6.0.5
 pyyaml_env_tag==1.1
 regex==2026.12.10
 requests==2.34.2
