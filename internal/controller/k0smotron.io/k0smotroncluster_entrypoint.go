@@ -18,6 +18,7 @@ package k0smotronio
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"strconv"
 	"strings"
@@ -40,11 +41,16 @@ func init() {
 }
 
 func (scope *kmcScope) generateControlPlaneEntrypointCM(kmc *km.Cluster) (v1.ConfigMap, error) {
+	controllerArgs, err := getControllerFlags(kmc)
+	if err != nil {
+		return v1.ConfigMap{}, err
+	}
+
 	var entrypointBuf bytes.Buffer
-	err := controlPlaneEntrypointTmpl.Execute(&entrypointBuf, map[string]any{
+	err = controlPlaneEntrypointTmpl.Execute(&entrypointBuf, map[string]any{
 		"KineDataSourceURLPlaceholder": kineDataSourceURLPlaceholder,
 		"NatsTokenPlaceholder":         natsTokenPlaceholder,
-		"K0sControllerArgs":            getControllerFlags(kmc),
+		"K0sControllerArgs":            controllerArgs,
 		"BindCapNeeded": kmc.Spec.Service.APIPort <= 1024 &&
 			!k0sVersionAtLeast(kmc.Spec.Version, minVersionWithoutSetcap),
 		"UniversalSedInplace": universalSedInplace,
@@ -138,7 +144,7 @@ func (scope *kmcScope) reconcileEtcdConfigMap(ctx context.Context, kmc *km.Clust
 	return scope.reconcileResource(ctx, kmc, &cm)
 }
 
-func getControllerFlags(kmc *km.Cluster) string {
+func getControllerFlags(kmc *km.Cluster) (string, error) {
 	overrideConfig := false
 	overrideDynamicCfg := false
 	flags := kmc.Spec.ControlPlaneFlags
@@ -162,7 +168,12 @@ func getControllerFlags(kmc *km.Cluster) string {
 		flags = append(flags, "--disable-components=endpoint-reconciler")
 	}
 
-	return strings.Join(flags, " ")
+	flags, err := kcontrollerutil.WithIPv6SingleStackGate(flags, kmc.Spec.K0sConfig, cmp.Or(kmc.Spec.Version, km.DefaultK0SVersion))
+	if err != nil {
+		return "", err
+	}
+
+	return strings.Join(flags, " "), nil
 }
 
 func k0sVersionAtLeast(specVersion string, minK0sVersion *version.Version) bool {

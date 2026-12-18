@@ -27,9 +27,14 @@ import (
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
+
+var ipv6K0sConfig = &unstructured.Unstructured{Object: map[string]any{
+	"spec": map[string]any{"network": map[string]any{"podCIDR": "fd00::/108", "serviceCIDR": "fd01::/108"}},
+}}
 
 func TestGetControllerFlags(t *testing.T) {
 	tests := []struct {
@@ -58,6 +63,11 @@ func TestGetControllerFlags(t *testing.T) {
 			"--enable-dynamic-config=false --config=/etc/k0s/k0s.yaml",
 		},
 		{
+			"IPv6 single-stack enables the feature gate",
+			km.Cluster{Spec: km.ClusterSpec{Version: "v1.34.1-k0s.0", K0sConfig: ipv6K0sConfig}},
+			"--config=/etc/k0s/k0s.yaml --enable-dynamic-config --feature-gates=IPv6SingleStack=true",
+		},
+		{
 			"Override config path",
 			km.Cluster{Spec: km.ClusterSpec{ControlPlaneFlags: []string{"--config=/custom/path"}}},
 			"--config=/custom/path --enable-dynamic-config",
@@ -65,8 +75,17 @@ func TestGetControllerFlags(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		assert.Equal(t, test.result, getControllerFlags(&test.kmc), test.name)
+		flags, err := getControllerFlags(&test.kmc)
+		require.NoError(t, err, test.name)
+		assert.Equal(t, test.result, flags, test.name)
 	}
+
+	t.Run("IPv6 single-stack fails on k0s without feature gates", func(t *testing.T) {
+		for _, v := range []string{"", "v1.34.0+k0s.0"} {
+			_, err := getControllerFlags(&km.Cluster{Spec: km.ClusterSpec{Version: v, K0sConfig: ipv6K0sConfig}})
+			require.ErrorContains(t, err, "requires k0s v1.34.1", "version %q", v)
+		}
+	})
 }
 
 func TestKineDataSourceURLSubstitution(t *testing.T) {
