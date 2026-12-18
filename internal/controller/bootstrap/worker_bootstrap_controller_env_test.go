@@ -36,11 +36,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/types"
 	bootstrapapi "k8s.io/cluster-bootstrap/token/api"
 	kubeadmbootstrapv1 "sigs.k8s.io/cluster-api/api/bootstrap/kubeadm/v1beta2"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
-	fakeremote "sigs.k8s.io/cluster-api/controllers/remote/fake"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/secret"
@@ -566,11 +564,10 @@ func TestReconcileWorkerConfigVersionFallsBackToMachineVersion(t *testing.T) {
 		require.NoError(t, testEnv.Cleanup(ctx, do...))
 	}(k0sWorkerConfig, cluster, machineForWorkerConfig, kcp, ns)
 
-	workloadClient, _ := fakeremote.NewClusterClient(ctx, "", testEnv, types.NamespacedName{})
 	r := &Controller{
 		TokenTTL:              DefaultTokenTTL,
 		Client:                testEnv,
-		workloadClusterClient: workloadClient,
+		workloadClusterClient: testEnv,
 		SecretCachingClient:   testEnv,
 	}
 
@@ -659,11 +656,10 @@ func TestReconcileGenerateBootstrapData(t *testing.T) {
 		require.NoError(t, testEnv.Cleanup(ctx, do...))
 	}(k0sWorkerConfig, cluster, machineForWorkerConfig, kcp, ns)
 
-	workloadClient, _ := fakeremote.NewClusterClient(ctx, "", testEnv, types.NamespacedName{})
 	r := &Controller{
 		TokenTTL:              DefaultTokenTTL,
 		Client:                testEnv,
-		workloadClusterClient: workloadClient,
+		workloadClusterClient: testEnv,
 		SecretCachingClient:   testEnv,
 	}
 
