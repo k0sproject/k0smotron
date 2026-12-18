@@ -31,6 +31,7 @@ func TestNormalizeK0sVersion(t *testing.T) {
 		{name: "empty version is kept", version: "", want: ""},
 		{name: "plain kubernetes version gets the default suffix", version: "v1.36.2", want: "v1.36.2+k0s.0"},
 		{name: "k0s version is kept", version: "v1.36.2+k0s.0", want: "v1.36.2+k0s.0"},
+		{name: "bare k0s suffix gets the default build number", version: "v1.36.3+k0s", want: "v1.36.3+k0s.0"},
 		{name: "non-default k0s suffix is kept", version: "v1.36.2+k0s.1", want: "v1.36.2+k0s.1"},
 		{name: "image tag suffix is converted", version: "v1.36.2-k0s.1", want: "v1.36.2+k0s.1"},
 	}
