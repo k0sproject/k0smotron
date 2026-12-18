@@ -17,6 +17,7 @@ package v1beta2
 import (
 	kmapi "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
 // K0smotronControlPlaneFinalizer is the finalizer used by K0smotronControlPlane to clean up resources.
@@ -48,7 +49,7 @@ type K0smotronControlPlane struct {
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 	Spec              kmapi.ClusterSpec `json:"spec,omitempty"`
 
-	// +kubebuilder:default={version:"",initialization:{controlPlaneInitialized:false},conditions: {{type: "Available", status: "Unknown", reason:"ControlPlaneDoesNotExist", message:"Waiting for cluster topology to be reconciled", lastTransitionTime: "1970-01-01T00:00:00Z"}}}
+	// +kubebuilder:default={initialization:{controlPlaneInitialized:false},conditions: {{type: "Available", status: "Unknown", reason:"ControlPlaneDoesNotExist", message:"Waiting for cluster topology to be reconciled", lastTransitionTime: "1970-01-01T00:00:00Z"}}}
 	Status K0smotronControlPlaneStatus `json:"status,omitempty"`
 }
 
@@ -99,8 +100,20 @@ type K0smotronControlPlaneStatus struct {
 	ExternalManagedControlPlane *bool `json:"externalManagedControlPlane"`
 	// version represents the minimum Kubernetes version for the control plane pods
 	// in the cluster.
+	//
+	// Deprecated: This field is deprecated and is going to be removed in a future API version. Please use status.versions instead.
+	//
 	// +optional
-	Version string `json:"version"`
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
+	Version string `json:"version,omitempty"`
+	// versions is the aggregated Kubernetes versions in this K0smotronControlPlane.
+	// +optional
+	// +listType=map
+	// +listMapKey=version
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=100
+	Versions []clusterv1.StatusVersion `json:"versions,omitempty"`
 	// replicas is the total number of pods targeted by this control plane
 	// +optional
 	Replicas *int32 `json:"replicas,omitempty"`
