@@ -327,8 +327,27 @@ jobs:
           - TestIngressKubeRouter
           - TestIngressCalico
           - TestClusterctlMove
+          - TestHCPHAEtcd
+          - TestHCPHANATS
 
     uses: ./.github/workflows/e2e.yaml
     with:
       test-name: ${{ matrix.test-name }}
       flavor: ""
+
+  e2e-ipv6:
+    name: e2e - IPv6
+    needs: [build, unittest]
+    strategy:
+      fail-fast: false
+      matrix:
+        test-name:
+          - TestIngressKubeRouter
+          - TestHCPHAEtcd
+          - TestHCPHANATS
+
+    uses: ./.github/workflows/e2e.yaml
+    with:
+      test-name: ${{ matrix.test-name }}
+      flavor: ""
+      ip-family: IPv6
