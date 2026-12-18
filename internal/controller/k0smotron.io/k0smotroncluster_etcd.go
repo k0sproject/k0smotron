@@ -269,9 +269,14 @@ func (scope *kmcScope) reconcileEtcdStatefulSet(ctx context.Context, kmc *km.Clu
 
 const (
 	etcdJoinScriptKey       = "join.sh"
-	etcdEntrypointScriptKey = "entrypoint.sh"
-	isEtcdBootstrappingKey  = "bootstrapping"
-	etcdConfigMountPath     = "/etcd-config"
+	etcdEntrypointScriptKey = "etcd.sh"
+	// etcdLegacyEntrypointScriptKey holds the script with spec.storage.etcd.args inlined, as used
+	// by k0smotron v2.3.2 and v2.3.3. It is kept so that a member still running the old pod
+	// template does not lose its args if its container restarts before the member is rolled.
+	// TODO: remove once upgrades from v2.3.2/v2.3.3 are no longer supported.
+	etcdLegacyEntrypointScriptKey = "entrypoint.sh"
+	isEtcdBootstrappingKey        = "bootstrapping"
+	etcdConfigMountPath           = "/etcd-config"
 )
 
 func isEtcdBootstrapping(sts *apps.StatefulSet, joinConfigMap *v1.ConfigMap) bool {
@@ -411,6 +416,7 @@ func generateEtcdStatefulSet(kmc *km.Cluster, existingSts *apps.StatefulSet, rep
 						Image:           kmc.Spec.Storage.Etcd.Image,
 						ImagePullPolicy: v1.PullIfNotPresent,
 						Command:         []string{"/bin/bash", etcdConfigMountPath + "/" + etcdEntrypointScriptKey},
+						Args:            kmc.Spec.Storage.Etcd.Args,
 						Env: []v1.EnvVar{
 							{Name: "SVC_NAME", Value: kmc.GetEtcdServiceName()},
 							{Name: "ETCDCTL_ENDPOINTS", Value: fmt.Sprintf("https://%s:2379", kmc.GetEtcdServiceName())},
