@@ -598,3 +598,76 @@ func machineScheme(t *testing.T) *runtime.Scheme {
 
 	return scheme
 }
+
+func TestGenerateK0sConfigAnnotationValueForMachineEtcdExtraArgs(t *testing.T) {
+	testCases := []struct {
+		name     string
+		k0sSpec  map[string]any
+		expected map[string]any
+	}{
+		{
+			name: "keeps the extraArgs set in the K0sControlPlane",
+			k0sSpec: map[string]any{
+				"storage": map[string]any{
+					"type": "etcd",
+					"etcd": map[string]any{
+						"extraArgs": map[string]any{"quota-backend-bytes": "10737418240"},
+					},
+				},
+			},
+			expected: map[string]any{"quota-backend-bytes": "10737418240", "name": "machine-0"},
+		},
+		{
+			name:     "creates extraArgs when there is no storage config",
+			k0sSpec:  map[string]any{},
+			expected: map[string]any{"name": "machine-0"},
+		},
+		{
+			name: "replaces null extraArgs",
+			k0sSpec: map[string]any{
+				"storage": map[string]any{
+					"etcd": map[string]any{"extraArgs": nil},
+				},
+			},
+			expected: map[string]any{"name": "machine-0"},
+		},
+		{
+			name: "does not set the name with kine storage",
+			k0sSpec: map[string]any{
+				"storage": map[string]any{
+					"type": "kine",
+					"kine": map[string]any{"dataSource": "sqlite:///var/lib/k0s/db/state.db"},
+				},
+			},
+			expected: nil,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			kcp := &cpv1beta2.K0sControlPlane{
+				Spec: cpv1beta2.K0sControlPlaneSpec{
+					Version: "v1.33.4+k0s.0",
+					K0sConfigSpec: bootstrapv2.K0sConfigSpec{
+						K0s: &unstructured.Unstructured{Object: map[string]any{
+							"apiVersion": "k0s.k0sproject.io/v1beta1",
+							"kind":       "ClusterConfig",
+							"spec":       tc.k0sSpec,
+						}},
+					},
+				},
+			}
+			original := kcp.DeepCopy()
+
+			value, err := generateK0sConfigAnnotationValueForMachine(kcp, "machine-0")
+			require.NoError(t, err)
+			require.Equal(t, original, kcp, "the K0sControlPlane must not be modified")
+
+			var spec bootstrapv2.K0sConfigSpec
+			require.NoError(t, json.Unmarshal([]byte(value), &spec))
+			extraArgs, _, err := unstructured.NestedMap(spec.K0s.Object, "spec", "storage", "etcd", "extraArgs")
+			require.NoError(t, err)
+			require.Equal(t, tc.expected, extraArgs)
+		})
+	}
+}
