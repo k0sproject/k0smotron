@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-logr/logr"
 	"github.com/google/go-cmp/cmp"
 	"github.com/imdario/mergo"
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
@@ -161,13 +162,13 @@ func (c *K0sController) generateMachine(_ context.Context, name string, cluster 
 	return machine, nil
 }
 
-func generateK0sConfigAnnotationValueForMachine(kcp *cpv1beta2.K0sControlPlane, machineName string) (string, error) {
+func generateK0sConfigForMachine(kcp *cpv1beta2.K0sControlPlane, machineName string) (*bootstrapv2.K0sConfigSpec, error) {
 	// We make a copy of the K0sControlPlane to avoid modifying the original object with a value that is specific to a machine.
 	kcpCopy := kcp.DeepCopy()
 
 	currentKCPVersion, err := version.NewVersion(kcpCopy.Spec.Version)
 	if err != nil {
-		return "", fmt.Errorf("error parsing k0s version: %w", err)
+		return nil, fmt.Errorf("error parsing k0s version: %w", err)
 	}
 
 	if currentKCPVersion.GreaterThanOrEqual(minVersionForETCDName) {
@@ -179,34 +180,43 @@ func generateK0sConfigAnnotationValueForMachine(kcp *cpv1beta2.K0sControlPlane, 
 		// If it is not explicitly indicated to use Kine storage, we use the machine name to name the ETCD member.
 		kineStorage, found, err := unstructured.NestedString(kcpCopy.Spec.K0sConfigSpec.K0s.Object, "spec", "storage", "kine", "dataSource")
 		if err != nil {
-			return "", fmt.Errorf("error retrieving storage.kine.datasource: %w", err)
+			return nil, fmt.Errorf("error retrieving storage.kine.datasource: %w", err)
 		}
 		if !found || kineStorage == "" {
 			extraArgs := map[string]any{}
 			val, found, err := unstructured.NestedFieldNoCopy(kcpCopy.Spec.K0sConfigSpec.K0s.Object, "spec", "storage", "etcd", "extraArgs")
 			if err != nil {
-				return "", fmt.Errorf("error retrieving storage.etcd.extraArgs: %w", err)
+				return nil, fmt.Errorf("error retrieving storage.etcd.extraArgs: %w", err)
 			}
 			if found && val != nil {
 				m, ok := val.(map[string]any)
 				if !ok {
-					return "", fmt.Errorf("storage.etcd.extraArgs must be a map, got %T", val)
+					return nil, fmt.Errorf("storage.etcd.extraArgs must be a map, got %T", val)
 				}
 				extraArgs = m
 			}
 			extraArgs["name"] = machineName
 			err = unstructured.SetNestedMap(kcpCopy.Spec.K0sConfigSpec.K0s.Object, extraArgs, "spec", "storage", "etcd", "extraArgs")
 			if err != nil {
-				return "", fmt.Errorf("error setting storage.etcd.extraArgs.name: %w", err)
+				return nil, fmt.Errorf("error setting storage.etcd.extraArgs.name: %w", err)
 			}
 		}
 	}
 
-	k0sConfigSpec, err := json.Marshal(kcpCopy.Spec.K0sConfigSpec)
+	return &kcpCopy.Spec.K0sConfigSpec, nil
+}
+
+func generateK0sConfigAnnotationValueForMachine(kcp *cpv1beta2.K0sControlPlane, machineName string) (string, error) {
+	k0sConfigSpec, err := generateK0sConfigForMachine(kcp, machineName)
+	if err != nil {
+		return "", err
+	}
+
+	data, err := json.Marshal(k0sConfigSpec)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal K0sConfigSpec: %w", err)
 	}
-	return string(k0sConfigSpec), nil
+	return string(data), nil
 }
 
 func (c *K0sController) createMachineFromTemplate(ctx context.Context, name string, cluster *clusterv1.Cluster, kcp *cpv1beta2.K0sControlPlane) (*unstructured.Unstructured, error) {
@@ -309,7 +319,7 @@ func (c *K0sController) generateMachineFromTemplate(ctx context.Context, name st
 	return infraMachine, nil
 }
 
-func isBootstrapConfigUpToDate(bootstrapConfig *bootstrapv2.K0sControllerConfig, kcp *cpv1beta2.K0sControlPlane, machine *clusterv1.Machine) bool {
+func isBootstrapConfigUpToDate(bootstrapConfig *bootstrapv2.K0sControllerConfig, kcp *cpv1beta2.K0sControlPlane, machine *clusterv1.Machine, logger logr.Logger) bool {
 	if machine == nil {
 		return false
 	}
@@ -321,37 +331,115 @@ func isBootstrapConfigUpToDate(bootstrapConfig *bootstrapv2.K0sControllerConfig,
 	// If the machine has the k0s config annotation, use it for comparison instead of manually comparing the K0sConfigSpec.
 	// We will fall back to the manual comparison only if the annotation is missing or invalid. This is required to support
 	// the scenario where the machine was created using old k0smotron versions where the k0s config was a mutable resource.
-	machineK0sConfig, err := getMachineK0sConfig(machine)
+	currentK0sConfigInMachine, err := getMachineK0sConfig(machine)
 	if err != nil {
 		// TODO: Remove this fallback logic in a future release.
 		if errors.Is(err, errMachineWithoutK0sConfigAnnotation) {
 			return !deprecatedIsK0sConfigChanged(bootstrapConfig, kcp, machine)
 		}
-
+		logger.Error(err, "Failed to get K0sConfig from machine annotation", "machine", machine.Name, "error", err)
 		return false
 	}
 
-	// IMPORTANT: make a copy of the K0sConfigSpec from the K0sControlPlane, as we will modify it.
-	kcpK0sConfig := kcp.Spec.K0sConfigSpec.DeepCopy()
-	// ClusterConfig values are reconciled using dynamic config, so leave it out of the comparison
-	kcpK0sConfig.K0s = nil
-	machineK0sConfig.K0s = nil
+	desiredK0sConfigInMachine, err := generateK0sConfigForMachine(kcp, machine.Name)
+	if err != nil {
+		logger.Error(err, "Failed to generate desired K0sConfig for machine", "machine", machine.Name, "error", err)
+		return false
+	}
+	// Do not take into account diff from values that are reconciled dynamically.
+	if err := withoutDynamicValues(currentK0sConfigInMachine); err != nil {
+		logger.Error(err, "Failed to remove dynamic values from current K0sConfig")
+		return false
+	}
+	if err := withoutDynamicValues(desiredK0sConfigInMachine); err != nil {
+		logger.Error(err, "Failed to remove dynamic values from desired K0sConfig")
+		return false
+	}
+	// When a machine runs k0s version prior to v1.31.1+k0s.0, the etcd member name is derived from the hostname, not the machine name. Upgrading to
+	// a machine running v1.31.1+k0s.0 or later, k0smotron sets the etcd member name to the machine name. This field is never user configuration and
+	// should not trigger a rollout when it changes so we remove it from the comparison.
+	if err := withoutEtcdName(currentK0sConfigInMachine); err != nil {
+		logger.Error(err, "Failed to remove etcd name from current K0sConfig")
+		return false
+	}
+	if err := withoutEtcdName(desiredK0sConfigInMachine); err != nil {
+		logger.Error(err, "Failed to remove etcd name from desired K0sConfig")
+		return false
+	}
 
 	// Exclude the download URL from the comparison, as it may change and may be handled in a in-place
 	// update separately.
-	kcpK0sConfig.DownloadURL = ""
-	machineK0sConfig.DownloadURL = ""
+	desiredK0sConfigInMachine.DownloadURL = ""
+	currentK0sConfigInMachine.DownloadURL = ""
 
 	// Apply the v1beta2 defaults to both sides before comparing. The API server defaults the
 	// K0sControlPlane spec on read, but the value parsed from the machine annotation is not
 	// defaulted. Normalizing both sides ensures a default-only difference is never reported as a
 	// configuration change, which would trigger a needless control plane rollout (e.g. on upgrade).
 	// See https://github.com/k0sproject/k0smotron/issues/1478
-	withV1Beta2Defaults(kcpK0sConfig)
-	withV1Beta2Defaults(machineK0sConfig)
+	withV1Beta2Defaults(desiredK0sConfigInMachine)
+	withV1Beta2Defaults(currentK0sConfigInMachine)
 
-	return cmp.Diff(kcpK0sConfig, machineK0sConfig) == ""
+	diff := cmp.Diff(desiredK0sConfigInMachine, currentK0sConfigInMachine)
+	if diff != "" {
+		logger.Info("K0sConfig has changed", "machine", machine.Name, "diff", diff)
+	}
+	return diff == ""
+}
 
+// withoutDynamicValues removes fields from the K0sConfigSpec that are dynamically reconciled.
+func withoutDynamicValues(spec *bootstrapv2.K0sConfigSpec) error {
+	if spec == nil || spec.K0s == nil {
+		return nil
+	}
+
+	var nonDynamicK0sConfigFields = [][]string{
+		{"spec", "api"},
+		{"spec", "storage"},
+		{"spec", "network", "controlPlaneLoadBalancing"},
+	}
+
+	filtered := map[string]any{}
+	for _, path := range nonDynamicK0sConfigFields {
+		val, found, _ := unstructured.NestedFieldCopy(spec.K0s.Object, path...)
+		if found && val != nil {
+			if err := unstructured.SetNestedField(filtered, val, path...); err != nil {
+				return fmt.Errorf("failed to set nested field for path %v", path)
+			}
+		}
+	}
+
+	if len(filtered) == 0 {
+		spec.K0s = nil
+		return nil
+	}
+	spec.K0s = &unstructured.Unstructured{Object: filtered}
+	return nil
+}
+
+// withoutEtcdName removes storage.etcd.extraArgs.name, along with the maps it leaves empty.
+func withoutEtcdName(spec *bootstrapv2.K0sConfigSpec) error {
+	if spec == nil || spec.K0s == nil {
+		return nil
+	}
+
+	path := []string{"spec", "storage", "etcd", "extraArgs", "name"}
+	unstructured.RemoveNestedField(spec.K0s.Object, path...)
+	for i := len(path) - 1; i > 0; i-- {
+		parent, found, err := unstructured.NestedMap(spec.K0s.Object, path[:i]...)
+		if err != nil {
+			return fmt.Errorf("failed to get nested map for path %v", path[:i])
+		}
+		if !found || len(parent) > 0 {
+			break
+		}
+		unstructured.RemoveNestedField(spec.K0s.Object, path[:i]...)
+	}
+
+	if len(spec.K0s.Object) == 0 {
+		spec.K0s = nil
+	}
+	return nil
 }
 
 // withV1Beta2Defaults mutates spec in place, filling unset fields with the same defaults the
