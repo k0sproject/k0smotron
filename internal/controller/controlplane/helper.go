@@ -182,11 +182,20 @@ func generateK0sConfigAnnotationValueForMachine(kcp *cpv1beta2.K0sControlPlane, 
 			return "", fmt.Errorf("error retrieving storage.kine.datasource: %w", err)
 		}
 		if !found || kineStorage == "" {
-			err = unstructured.SetNestedMap(kcpCopy.Spec.K0sConfigSpec.K0s.Object, map[string]any{}, "spec", "storage", "etcd", "extraArgs")
+			extraArgs := map[string]any{}
+			val, found, err := unstructured.NestedFieldNoCopy(kcpCopy.Spec.K0sConfigSpec.K0s.Object, "spec", "storage", "etcd", "extraArgs")
 			if err != nil {
-				return "", fmt.Errorf("error ensuring intermediate maps spec.storage.etcd.extraArgs: %w", err)
+				return "", fmt.Errorf("error retrieving storage.etcd.extraArgs: %w", err)
 			}
-			err = unstructured.SetNestedField(kcpCopy.Spec.K0sConfigSpec.K0s.Object, machineName, "spec", "storage", "etcd", "extraArgs", "name")
+			if found && val != nil {
+				m, ok := val.(map[string]any)
+				if !ok {
+					return "", fmt.Errorf("storage.etcd.extraArgs must be a map, got %T", val)
+				}
+				extraArgs = m
+			}
+			extraArgs["name"] = machineName
+			err = unstructured.SetNestedMap(kcpCopy.Spec.K0sConfigSpec.K0s.Object, extraArgs, "spec", "storage", "etcd", "extraArgs")
 			if err != nil {
 				return "", fmt.Errorf("error setting storage.etcd.extraArgs.name: %w", err)
 			}
