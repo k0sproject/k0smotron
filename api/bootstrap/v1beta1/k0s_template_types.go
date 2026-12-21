@@ -1,6 +1,5 @@
 /*
 
-
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -24,10 +23,6 @@ var (
 	pathConflictMsg           = "path property must be unique among all files"
 	noContentMsg              = "either content or contentFrom must be specified for a file"
 )
-
-func init() {
-	SchemeBuilder.Register(&K0sWorkerConfigTemplate{}, &K0sWorkerConfigTemplateList{})
-}
 
 // +kubebuilder:object:root=true
 // +kubebuilder:deprecatedversion

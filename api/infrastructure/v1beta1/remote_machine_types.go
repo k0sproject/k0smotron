@@ -22,10 +22,6 @@ import (
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
-func init() {
-	SchemeBuilder.Register(&RemoteMachine{}, &RemoteMachineList{}, &PooledRemoteMachine{}, &PooledRemoteMachineList{})
-}
-
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:metadata:labels="cluster.x-k8s.io/v1beta1=v1beta1"

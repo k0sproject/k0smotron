@@ -20,10 +20,6 @@ import (
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
-func init() {
-	SchemeBuilder.Register(&RemoteClusterTemplate{}, &RemoteClusterTemplateList{})
-}
-
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:path=remoteclustertemplates,scope=Namespaced,categories=cluster-api
 // +kubebuilder:metadata:labels="cluster.x-k8s.io/v1beta1=v1beta1"

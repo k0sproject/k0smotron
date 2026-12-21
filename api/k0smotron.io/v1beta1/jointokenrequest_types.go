@@ -73,7 +73,3 @@ type JoinTokenRequestList struct {
 	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []JoinTokenRequest `json:"items"`
 }
-
-func init() {
-	SchemeBuilder.Register(&JoinTokenRequest{}, &JoinTokenRequestList{})
-}

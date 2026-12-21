@@ -1,6 +1,5 @@
 /*
 
-
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -24,10 +23,6 @@ import (
 // K0smotronControlPlaneFinalizer is the finalizer used by K0smotronControlPlane to clean up
 // resources associated with the control plane before deletion.
 const K0smotronControlPlaneFinalizer = "k0smotron.controlplane.cluster.x-k8s.io"
-
-func init() {
-	SchemeBuilder.Register(&K0smotronControlPlane{}, &K0smotronControlPlaneList{})
-}
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status

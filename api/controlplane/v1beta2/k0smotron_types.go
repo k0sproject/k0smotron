@@ -22,10 +22,6 @@ import (
 // K0smotronControlPlaneFinalizer is the finalizer used by K0smotronControlPlane to clean up resources.
 const K0smotronControlPlaneFinalizer = "k0smotron.controlplane.cluster.x-k8s.io"
 
-func init() {
-	SchemeBuilder.Register(&K0smotronControlPlane{}, &K0smotronControlPlaneList{})
-}
-
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:subresource:scale:specpath=.spec.replicas,statuspath=.status.replicas,selectorpath=.status.selector
