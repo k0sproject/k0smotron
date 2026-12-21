@@ -942,7 +942,7 @@ func (c *K0sController) calculateMachineState(ctx context.Context, kcp *cpv1beta
 	ms := machineState{
 		hasInPlaceUpdatableChanges: hasInPlaceUpdatableChanges,
 		isInfraUpToDate:            isInfraMachineUpToDate(uInfraMachine, kcp, m),
-		isBootstrapUpToDate:        isBootstrapConfigUpToDate(bootstrapConfig, kcp, m),
+		isBootstrapUpToDate:        isBootstrapConfigUpToDate(bootstrapConfig, kcp, m, logger),
 		controllerConfig:           bootstrapConfig,
 		infraMachine:               uInfraMachine,
 	}
