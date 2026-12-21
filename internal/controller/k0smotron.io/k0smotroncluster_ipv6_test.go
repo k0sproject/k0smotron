@@ -99,14 +99,14 @@ func TestGenSANsIncludesIPv6Loopback(t *testing.T) {
 	svc := &corev1.Service{Name: kmc.GetServiceName(), Namespace: "default"}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(svc).Build()
 
-	sans, err := genSANs(kmc, c)
+	sans, err := genSANs(t.Context(), kmc, c)
 	require.NoError(t, err)
 	assert.Contains(t, sans, "127.0.0.1")
 	assert.Contains(t, sans, "::1")
 
 	// The local proxy SANs are only needed when an API host is set.
 	kmc.Spec.Ingress.APIHost = ""
-	sans, err = genSANs(kmc, c)
+	sans, err = genSANs(t.Context(), kmc, c)
 	require.NoError(t, err)
 	assert.NotContains(t, sans, "::1")
 }

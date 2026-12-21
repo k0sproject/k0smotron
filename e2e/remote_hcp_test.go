@@ -302,7 +302,7 @@ func remoteHCPSyncReferencedObjectsSpec(ctx context.Context, t *testing.T, mgmtP
 	require.NoError(t, wait.PollUntilContextTimeout(ctx, 5*time.Second, 2*time.Minute, true, func(ctx context.Context) (bool, error) {
 		synced := &corev1.Secret{}
 		if err := hosting.Get(ctx, hostingSecretKey, synced); err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		for _, or := range synced.OwnerReferences {
 			if or.Kind == "ConfigMap" && or.Name == ownerName {
@@ -321,7 +321,7 @@ func remoteHCPSyncReferencedObjectsSpec(ctx context.Context, t *testing.T, mgmtP
 	require.NoError(t, wait.PollUntilContextTimeout(ctx, 5*time.Second, 60*time.Second, true, func(ctx context.Context) (bool, error) {
 		synced := &corev1.Secret{}
 		if err := hosting.Get(ctx, hostingSecretKey, synced); err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		return string(synced.Data["value"]) == "updated", nil
 	}), "updated data of %s should be synced to the hosting cluster", syncTestSecretName)

@@ -89,10 +89,10 @@ func (s *HAControllerEtcdSuite) TestK0sGetsUp() {
 	s.T().Log("update cluster")
 	s.updateK0smotronCluster(s.Context(), rc)
 
-	err = wait.PollUntilContextCancel(s.Context(), 5*time.Second, true, func(_ context.Context) (bool, error) {
-		sts, err := kc.AppsV1().StatefulSets("kmc-test").Get(s.Context(), "kmc-kmc-test", metav1.GetOptions{})
+	err = wait.PollUntilContextCancel(s.Context(), 5*time.Second, true, func(ctx context.Context) (bool, error) {
+		sts, err := kc.AppsV1().StatefulSets("kmc-test").Get(ctx, "kmc-kmc-test", metav1.GetOptions{})
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		return sts.Spec.Template.Spec.Containers[0].Image == "quay.io/k0sproject/k0s:v1.31.5-k0s.0", nil

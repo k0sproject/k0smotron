@@ -105,7 +105,7 @@ func (s *CAPIDockerClusterClassK0smotronSuite) TestCAPIDocker() {
 		var kcps cpv1beta2.K0smotronControlPlaneList
 		err = crdRestClient.Get().Resource("k0smotroncontrolplanes").Namespace("default").Do(ctx).Into(&kcps)
 		if err != nil || len(kcps.Items) == 0 {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
 		kcp := kcps.Items[0]
