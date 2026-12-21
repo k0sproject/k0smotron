@@ -67,6 +67,7 @@ nav:
   - Benchmarks: benchmarks.md
   - FAQ: faq.md
   - Troubleshooting: troubleshooting.md
+  - Releases: releases.md
   - Commercial Support: commercial-support.md
   - Contributing:
       - Overview: contributing/contribute-overview.md
