@@ -383,7 +383,7 @@ func (s *HCPKubeadmWorkersSuite) TestKubeadmNodeJoins() {
 	ctx := s.ctx
 
 	s.T().Log("creating the k0s control plane, provisioned with what kubeadm needs")
-	out, err := exec.Command("kubectl", "apply", "-f", s.clusterYamlsPath).CombinedOutput()
+	out, err := exec.CommandContext(ctx, "kubectl", "apply", "-f", s.clusterYamlsPath).CombinedOutput()
 	s.Require().NoError(err, "failed to apply cluster objects: %s", out)
 	defer func() {
 		keep := os.Getenv("KEEP_AFTER_TEST")
@@ -391,9 +391,9 @@ func (s *HCPKubeadmWorkersSuite) TestKubeadmNodeJoins() {
 			return
 		}
 		s.T().Log("deleting cluster objects")
-		_ = exec.Command("kubectl", "delete", "--ignore-not-found", "-f", s.clusterYamlsPath).Run()
+		_ = exec.CommandContext(ctx, "kubectl", "delete", "--ignore-not-found", "-f", s.clusterYamlsPath).Run()
 		s.T().Log("removing the node container")
-		_ = exec.Command("docker", "rm", "-f", nodeContainer).Run()
+		_ = exec.CommandContext(ctx, "docker", "rm", "-f", nodeContainer).Run()
 	}()
 
 	s.T().Log("waiting for the control plane pod")
@@ -430,7 +430,7 @@ func (s *HCPKubeadmWorkersSuite) TestKubeadmNodeJoins() {
 	s.Require().NoError(wait.PollUntilContextTimeout(ctx, 2*time.Second, 2*time.Minute, true, func(ctx context.Context) (bool, error) {
 		clusterInfo, err := kc.CoreV1().ConfigMaps(metav1.NamespacePublic).Get(ctx, "cluster-info", metav1.GetOptions{})
 		if err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 		_, signed := clusterInfo.Data["jws-kubeconfig-"+tokenID]
 		return signed, nil
@@ -531,7 +531,7 @@ func (s *HCPKubeadmWorkersSuite) createBootstrapToken(ctx context.Context, kc ku
 // security and cgroup settings that kindest/node needs to boot systemd,
 // containerd and the kubelet.
 func (s *HCPKubeadmWorkersSuite) startNodeContainer(ctx context.Context) {
-	_ = exec.Command("docker", "rm", "-f", nodeContainer).Run()
+	_ = exec.CommandContext(ctx, "docker", "rm", "-f", nodeContainer).Run()
 
 	out, err := exec.CommandContext(ctx, "docker", "run", "-d",
 		"--name", nodeContainer,
