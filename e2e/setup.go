@@ -53,6 +53,8 @@ const (
 	KubernetesVersionSecondUpgradeTo = "KUBERNETES_VERSION_SECOND_UPGRADE_TO"
 	ControlPlaneMachineCount         = "CONTROL_PLANE_MACHINE_COUNT"
 	IPFamily                         = "IP_FAMILY"
+	PodCIDR                          = "POD_CIDR"
+	ServiceCIDR                      = "SERVICE_CIDR"
 	SSHPublicKey                     = "SSH_PUBLIC_KEY"
 	SSHKeyName                       = "SSH_KEY_NAME"
 )
@@ -157,6 +159,18 @@ func setupMothership() error {
 	if flavor == "InPlaceCAPI" {
 		e2eConfig.Variables["EXP_IN_PLACE_UPDATES"] = "true"
 		e2eConfig.Variables["K0SMOTRON_FEATURE_GATES"] = "InPlaceUpdates=true"
+	}
+
+	// IP_FAMILY can be overridden via env (the e2e config prefers env over file values).
+	// Switch the workload network with it so templates stay family-agnostic.
+	// This only reaches templates through the generated clusterctl repository: a custom
+	// clusterctlConfig keeps whatever POD_CIDR/SERVICE_CIDR it defines.
+	if e2eConfig.MustGetVariable(IPFamily) == "IPv6" {
+		e2eConfig.Variables[PodCIDR] = "fd00::/108"
+		e2eConfig.Variables[ServiceCIDR] = "fd01::/108"
+		if clusterctlConfig != "" {
+			fmt.Println("WARNING: IP_FAMILY=IPv6 with a custom clusterctl config; POD_CIDR/SERVICE_CIDR come from that config")
+		}
 	}
 
 	if clusterctlConfig == "" {
