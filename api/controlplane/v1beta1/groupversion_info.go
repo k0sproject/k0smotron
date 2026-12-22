@@ -20,8 +20,9 @@ limitations under the License.
 package v1beta1
 
 import (
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"sigs.k8s.io/controller-runtime/pkg/scheme"
 )
 
 var (
@@ -29,11 +30,26 @@ var (
 	GroupVersion = schema.GroupVersion{Group: "controlplane.cluster.x-k8s.io", Version: "v1beta1"}
 
 	// SchemeBuilder is used to add go types to the GroupVersionKind scheme
-	SchemeBuilder = &scheme.Builder{GroupVersion: GroupVersion}
+	SchemeBuilder = runtime.NewSchemeBuilder(addKnownTypes)
 
 	// AddToScheme adds the types in this group-version to the given scheme.
 	AddToScheme = SchemeBuilder.AddToScheme
 )
+
+func addKnownTypes(scheme *runtime.Scheme) error {
+	scheme.AddKnownTypes(GroupVersion,
+		&K0sControlPlaneTemplate{},
+		&K0sControlPlaneTemplateList{},
+		&K0sControlPlane{},
+		&K0sControlPlaneList{},
+		&K0smotronControlPlaneTemplate{},
+		&K0smotronControlPlaneTemplateList{},
+		&K0smotronControlPlane{},
+		&K0smotronControlPlaneList{},
+	)
+	metav1.AddToGroupVersion(scheme, GroupVersion)
+	return nil
+}
 
 // K0sClusterIDAnnotation is the k0s cluster ID annotation
 const K0sClusterIDAnnotation = "k0sproject.io/cluster-id"

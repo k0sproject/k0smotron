@@ -109,10 +109,9 @@ linters:
         text: "deep-exit:"
         path: "^(cmd/main|e2e/setup)\\.go$"
       # These deprecations need their own migration: typed server-side apply,
-      # the events.k8s.io recorder, exported API constants and the
-      # scheme.Builder helper in the api packages.
+      # the events.k8s.io recorder, and exported API constants.
       - linters: [staticcheck]
-        text: "SA1019: (sigs.k8s.io/controller-runtime/pkg/client.Apply|sigs.k8s.io/controller-runtime/pkg/scheme.Builder|\\(sigs.k8s.io/controller-runtime/pkg/manager.Manager\\).GetEventRecorderFor|sigs.k8s.io/cluster-api/api/core/v1beta2.ConditionType) is deprecated"
+        text: "SA1019: (sigs.k8s.io/controller-runtime/pkg/client.Apply|\\(sigs.k8s.io/controller-runtime/pkg/manager.Manager\\).GetEventRecorderFor|sigs.k8s.io/cluster-api/api/core/v1beta2.ConditionType) is deprecated"
     paths:
       # Ignore issues in generated files.
       - zz_generated.*\.go$

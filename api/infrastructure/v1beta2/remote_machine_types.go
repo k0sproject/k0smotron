@@ -23,10 +23,6 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 )
 
-func init() {
-	SchemeBuilder.Register(&RemoteMachine{}, &RemoteMachineList{}, &PooledRemoteMachine{}, &PooledRemoteMachineList{})
-}
-
 const (
 	// RemoteMachineBootstrapExecSucceededCondition is the condition type that indicates the success of the bootstrap commands execution on the remote machine.
 	RemoteMachineBootstrapExecSucceededCondition = "BootstrapExecSucceeded"

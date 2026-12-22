@@ -147,7 +147,3 @@ func (jtr *JoinTokenRequest) GetDeprecatedClusterUUID() types.UID {
 	}
 	return ""
 }
-
-func init() {
-	SchemeBuilder.Register(&JoinTokenRequest{}, &JoinTokenRequestList{})
-}

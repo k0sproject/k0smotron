@@ -21,10 +21,6 @@ import (
 	kmapiv1 "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta1"
 )
 
-func init() {
-	SchemeBuilder.Register(&K0smotronControlPlaneTemplate{}, &K0smotronControlPlaneTemplateList{})
-}
-
 // +kubebuilder:object:root=true
 // +kubebuilder:metadata:labels="cluster.x-k8s.io/v1beta1=v1beta1"
 

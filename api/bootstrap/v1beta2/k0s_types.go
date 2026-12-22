@@ -38,11 +38,6 @@ import (
 // +kubebuilder:rbac:groups=authentication.k8s.io,resources=tokenreviews,verbs=create
 // +kubebuilder:rbac:groups=authorization.k8s.io,resources=subjectaccessreviews,verbs=create
 
-func init() {
-	SchemeBuilder.Register(&K0sWorkerConfig{}, &K0sWorkerConfigList{})
-	SchemeBuilder.Register(&K0sControllerConfig{}, &K0sControllerConfigList{})
-}
-
 const (
 	// ConfigReadyCondition is true if the Config resource is not deleted,
 	// and both DataSecretCreated, CertificatesAvailable conditions are true.

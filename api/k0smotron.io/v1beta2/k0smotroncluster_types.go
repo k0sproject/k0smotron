@@ -754,10 +754,6 @@ type KubeconfigRef struct {
 // +kubebuilder:rbac:groups=authentication.k8s.io,resources=tokenreviews,verbs=create
 // +kubebuilder:rbac:groups=authorization.k8s.io,resources=subjectaccessreviews,verbs=create
 
-func init() {
-	SchemeBuilder.Register(&Cluster{}, &ClusterList{})
-}
-
 // GetStatefulSetName returns the name of the statefulset for the k0s control plane.
 // The name is generated based on the cluster name and is shortened if it exceeds the
 // Kubernetes name length limit.

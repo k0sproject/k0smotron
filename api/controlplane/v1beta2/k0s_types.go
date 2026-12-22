@@ -26,10 +26,6 @@ import (
 // +kubebuilder:rbac:groups=authentication.k8s.io,resources=tokenreviews,verbs=create
 // +kubebuilder:rbac:groups=authorization.k8s.io,resources=subjectaccessreviews,verbs=create
 
-func init() {
-	SchemeBuilder.Register(&K0sControlPlane{}, &K0sControlPlaneList{})
-}
-
 // UpdateStrategy defines the strategy to use when updating control plane nodes.
 type UpdateStrategy string
 

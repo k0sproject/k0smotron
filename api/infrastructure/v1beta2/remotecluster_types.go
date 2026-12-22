@@ -32,10 +32,6 @@ const (
 	RemoteClusterReadyReason = "Ready"
 )
 
-func init() {
-	SchemeBuilder.Register(&RemoteCluster{}, &RemoteClusterList{})
-}
-
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:metadata:labels="cluster.x-k8s.io/v1beta2=v1beta2"

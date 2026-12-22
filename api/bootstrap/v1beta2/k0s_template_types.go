@@ -1,6 +1,5 @@
 /*
 
-
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -31,10 +30,6 @@ var (
 	ownerOnPowerShellMsg        = "owner is not supported by the powershell provisioner formats or on the windows platform"
 	ignitionRequiredMsg         = "the ignition provisioner needs a variant and a version to render the config"
 )
-
-func init() {
-	SchemeBuilder.Register(&K0sWorkerConfigTemplate{}, &K0sWorkerConfigTemplateList{})
-}
 
 // +kubebuilder:object:root=true
 // +kubebuilder:storageversion

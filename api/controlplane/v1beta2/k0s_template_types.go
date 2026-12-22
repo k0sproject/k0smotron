@@ -22,10 +22,6 @@ import (
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
-func init() {
-	SchemeBuilder.Register(&K0sControlPlaneTemplate{}, &K0sControlPlaneTemplateList{})
-}
-
 // +kubebuilder:object:root=true
 // +kubebuilder:metadata:labels="cluster.x-k8s.io/v1beta2=v1beta2"
 // +kubebuilder:storageversion

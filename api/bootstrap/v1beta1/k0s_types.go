@@ -1,6 +1,5 @@
 /*
 
-
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -30,11 +29,6 @@ import (
 
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
 // NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
-func init() {
-	SchemeBuilder.Register(&K0sWorkerConfig{}, &K0sWorkerConfigList{})
-	SchemeBuilder.Register(&K0sControllerConfig{}, &K0sControllerConfigList{})
-}
 
 const (
 	// ConfigReadyCondition is true if the Config resource is not deleted,
