@@ -53,6 +53,7 @@ nav:
         - Windows worker with Remote Machine: capi-remotemachine-windows.md
         - Using OCI registry to pull k0s: capi-use-oci-registry.md
         - Cilium with kube-proxy replacement (HCP): capi-examples/cilium-kube-proxy-replacement.md
+    - k0s HCP with kubeadm workers: hcp-kubeadm-workers.md
     - Advanced:
       - Component customization: advanced/components.md
       - Cloud init customization: advanced/cloud-init.md

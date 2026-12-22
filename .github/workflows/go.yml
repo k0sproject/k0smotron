@@ -292,6 +292,7 @@ jobs:
           - check-capi-remote-machine-job-provision
           - check-capi-multi-instance-watch-selector
           - check-capi-controlplane-kubeadm-remote-machine
+          - check-hcp-kubeadm-workers
 
     uses: ./.github/workflows/capi-smoke-tests.yml
     with:
