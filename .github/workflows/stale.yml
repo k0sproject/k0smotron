@@ -14,6 +14,6 @@ jobs:
           days-before-stale: 30
           remove-issue-stale-when-updated: true
           remove-pr-stale-when-updated: true
-          exempt-pr-labels: "keep"
+          exempt-pr-labels: "keep,dependencies"
           exempt-issue-labels: "keep"
           operations-per-run: 150
