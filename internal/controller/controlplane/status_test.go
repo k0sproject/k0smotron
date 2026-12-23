@@ -915,7 +915,7 @@ func TestAvailabilityRequeueAfter(t *testing.T) {
 
 // ageAvailableCondition backdates the condition and the in memory anchor, since the
 // anchor is what the decision reads and ageing only the condition proves nothing.
-func ageAvailableCondition(t *testing.T, failures *sync.Map, kcp availabilityReporter, age time.Duration) {
+func ageAvailableCondition(t *testing.T, failures *sync.Map, kcp availabilityReporter, age time.Duration) { //nolint:unparam // TODO: drop the parameter every caller sets alike.
 	t.Helper()
 
 	got := conditions.Get(kcp, string(cpv1beta2.ControlPlaneAvailableCondition))
@@ -1709,7 +1709,7 @@ func TestHostedComputeStatusDoesNotHalfWriteTheCounters(t *testing.T) {
 
 // controlPlanePod is one hosted control plane pod, ready or not, as computeStatus
 // counts them.
-func controlPlanePod(name string, ready bool) *corev1.Pod {
+func controlPlanePod(name string, ready bool) *corev1.Pod { //nolint:unparam // TODO: drop the parameter every caller sets alike.
 	status := corev1.ConditionFalse
 	if ready {
 		status = corev1.ConditionTrue

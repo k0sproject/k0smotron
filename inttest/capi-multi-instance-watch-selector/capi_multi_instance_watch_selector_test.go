@@ -407,7 +407,7 @@ func (s *CAPIMultiInstanceWatchSelectorSuite) annotateControlPlane(key, value st
 	return nil
 }
 
-func (s *CAPIMultiInstanceWatchSelectorSuite) getK0smotronControlPlaneReconcileCounter(ctx context.Context, namespace, podName string) (float64, error) {
+func (s *CAPIMultiInstanceWatchSelectorSuite) getK0smotronControlPlaneReconcileCounter(ctx context.Context, namespace, podName string) (float64, error) { //nolint:unparam // TODO: drop the parameter every caller sets alike.
 	fw, err := util.GetPortForwarderWithPorts(s.restConfig, podName, namespace, 0, 8080)
 	if err != nil {
 		return 0, fmt.Errorf("get port forwarder: %w", err)

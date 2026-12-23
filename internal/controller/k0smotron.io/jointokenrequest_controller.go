@@ -227,7 +227,7 @@ func (r *JoinTokenRequestReconciler) reconcileSecret(ctx context.Context, jtr km
 	return r.Client.Patch(ctx, &cm, client.Apply, patchOpts...)
 }
 
-func (r *JoinTokenRequestReconciler) generateSecret(jtr *km.JoinTokenRequest, token string) (v1.Secret, error) {
+func (r *JoinTokenRequestReconciler) generateSecret(jtr *km.JoinTokenRequest, token string) (v1.Secret, error) { //nolint:unparam // TODO: drop the error that is always nil.
 	labels := map[string]string{
 		clusterLabel:                 jtr.Spec.ClusterName,
 		"k0smotron.io/role":          jtr.Spec.Role,

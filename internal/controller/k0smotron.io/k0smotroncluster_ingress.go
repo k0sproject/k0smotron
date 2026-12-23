@@ -182,7 +182,7 @@ func (scope *kmcScope) getKonnectivityAgentPullPolicy(kmc *km.Cluster) string {
 	return "IfNotPresent"
 }
 
-func (scope *kmcScope) generateIngressManifestsConfigMap(kmc *km.Cluster) (corev1.ConfigMap, error) {
+func (scope *kmcScope) generateIngressManifestsConfigMap(kmc *km.Cluster) (corev1.ConfigMap, error) { //nolint:unparam // TODO: drop the error that is always nil.
 	configMap := corev1.ConfigMap{
 		Kind:        "ConfigMap",
 		APIVersion:  "v1",
@@ -311,7 +311,7 @@ func ipFamily(ip string) string {
 	return string(corev1.IPv4Protocol)
 }
 
-func (scope *kmcScope) generateKonnectivityIngressConfigMap(kmc *km.Cluster) (corev1.ConfigMap, error) {
+func (scope *kmcScope) generateKonnectivityIngressConfigMap(kmc *km.Cluster) (corev1.ConfigMap, error) { //nolint:unparam // TODO: drop the error that is always nil.
 	configMap := corev1.ConfigMap{
 		Kind:        "ConfigMap",
 		APIVersion:  "v1",

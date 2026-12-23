@@ -704,7 +704,7 @@ func TestReconcileGenerateBootstrapData(t *testing.T) {
 	}, 20*time.Second, 100*time.Millisecond)
 }
 
-func createClusterWithControlPlane(namespace string) (*clusterv1.Cluster, *cpv1beta2.K0sControlPlane, *unstructured.Unstructured) {
+func createClusterWithControlPlane(namespace string) (*clusterv1.Cluster, *cpv1beta2.K0sControlPlane, *unstructured.Unstructured) { //nolint:unparam // TODO: drop the result every caller ignores.
 	kcpName := fmt.Sprintf("kcp-foo-%s", util.RandomString(6))
 
 	cluster := newCluster(namespace)
