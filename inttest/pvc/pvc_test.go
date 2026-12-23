@@ -107,7 +107,7 @@ func (s *PVCSuite) TestK0sGetsUp() {
 			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
-		return "250Mi" == sts.Spec.VolumeClaimTemplates[0].Spec.Resources.Requests.Storage().String(), nil
+		return "2Gi" == sts.Spec.VolumeClaimTemplates[0].Spec.Resources.Requests.Storage().String(), nil
 	})
 	s.Require().NoError(err)
 
@@ -117,7 +117,7 @@ func (s *PVCSuite) TestK0sGetsUp() {
 			return false, nil //nolint:nilerr // wait.Poll stops retrying if it gets an error.
 		}
 
-		return "70Mi" == sts.Spec.VolumeClaimTemplates[0].Spec.Resources.Requests.Storage().String(), nil
+		return "1Gi" == sts.Spec.VolumeClaimTemplates[0].Spec.Resources.Requests.Storage().String(), nil
 	})
 	s.Require().NoError(err)
 
@@ -149,6 +149,8 @@ func (s *PVCSuite) createK0smotronCluster(ctx context.Context, kc *kubernetes.Cl
 	}, metav1.CreateOptions{})
 	s.Require().NoError(err)
 
+	// The volumes must fit the k0s binaries (~270MiB) and the etcd data: SeaweedFS
+	// enforces the size with a delay, so too small a volume fails intermittently.
 	kmc := []byte(`
 	{
 		"apiVersion": "k0smotron.io/v1beta2",
@@ -162,7 +164,7 @@ func (s *PVCSuite) createK0smotronCluster(ctx context.Context, kc *kubernetes.Cl
 			"storage": {
 			  "type": "etcd",
 			  "etcd":{
-				"persistence": {"size": "50Mi", "storageClass": "seaweedfs-storage"}
+				"persistence": {"size": "512Mi", "storageClass": "seaweedfs-storage"}
 			  }
 			},
 			"service":{
@@ -179,7 +181,7 @@ func (s *PVCSuite) createK0smotronCluster(ctx context.Context, kc *kubernetes.Cl
 						"storageClassName": "seaweedfs-storage",
 						"resources": {
 							"requests": {
-								"storage": "200Mi"
+								"storage": "1Gi"
 							}
 						}
 					}
@@ -209,7 +211,7 @@ func (s *PVCSuite) updateK0smotronCluster(ctx context.Context, rc *rest.Config) 
 	crdRestClient, err := rest.UnversionedRESTClientFor(&crdConfig)
 	s.Require().NoError(err)
 
-	patch := `[{"op": "replace", "path": "/spec/persistence/persistentVolumeClaim/spec/resources/requests/storage", "value": "250Mi"}]`
+	patch := `[{"op": "replace", "path": "/spec/persistence/persistentVolumeClaim/spec/resources/requests/storage", "value": "2Gi"}]`
 	res := crdRestClient.
 		Patch(types.JSONPatchType).
 		Resource("clusters").
@@ -219,7 +221,7 @@ func (s *PVCSuite) updateK0smotronCluster(ctx context.Context, rc *rest.Config) 
 		Do(ctx)
 	s.Require().NoError(res.Error())
 
-	patch = `[{"op": "replace", "path": "/spec/storage/etcd/persistence/size", "value": "70Mi"}]`
+	patch = `[{"op": "replace", "path": "/spec/storage/etcd/persistence/size", "value": "1Gi"}]`
 	res = crdRestClient.
 		Patch(types.JSONPatchType).
 		Resource("clusters").
