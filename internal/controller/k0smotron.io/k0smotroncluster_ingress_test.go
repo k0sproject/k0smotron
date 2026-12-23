@@ -22,7 +22,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
@@ -252,8 +251,7 @@ func TestKubernetesServiceIPFamilyFollowsServiceIP(t *testing.T) {
 			scope := &kmcScope{clusterSettings: clusterSettings{kubernetesServiceIP: tc.ip}}
 			kmc := &km.Cluster{Name: "kmc", Namespace: "default", Spec: km.ClusterSpec{Ingress: &km.IngressSpec{APIHost: "api.example.com", Port: 443}}}
 
-			cm, err := scope.generateIngressManifestsConfigMap(kmc)
-			require.NoError(t, err)
+			cm := scope.generateIngressManifestsConfigMap(kmc)
 
 			svc := cm.Data["3_kube-service.yaml"]
 			assert.Contains(t, svc, "clusterIP: "+tc.ip)

@@ -36,12 +36,9 @@ func (scope *kmcScope) reconcileIngress(ctx context.Context, kmc *km.Cluster) er
 		return nil
 	}
 
-	configMap, err := scope.generateIngressManifestsConfigMap(kmc)
-	if err != nil {
-		return fmt.Errorf("failed to generate ingress manifests configmap: %w", err)
-	}
+	configMap := scope.generateIngressManifestsConfigMap(kmc)
 	_ = kcontrollerutil.SetExternalOwnerReference(kmc, &configMap, scope.client.Scheme(), scope.externalOwner)
-	err = scope.reconcileResource(ctx, kmc, &configMap)
+	err := scope.reconcileResource(ctx, kmc, &configMap)
 	if err != nil {
 		return fmt.Errorf("failed to patch haproxy configmap for ingress: %w", err)
 	}
@@ -182,7 +179,7 @@ func (scope *kmcScope) getKonnectivityAgentPullPolicy(kmc *km.Cluster) string {
 	return "IfNotPresent"
 }
 
-func (scope *kmcScope) generateIngressManifestsConfigMap(kmc *km.Cluster) (corev1.ConfigMap, error) { //nolint:unparam // TODO: drop the error that is always nil.
+func (scope *kmcScope) generateIngressManifestsConfigMap(kmc *km.Cluster) corev1.ConfigMap {
 	configMap := corev1.ConfigMap{
 		Kind:        "ConfigMap",
 		APIVersion:  "v1",
@@ -301,7 +298,7 @@ spec:
 		},
 	}
 
-	return configMap, nil
+	return configMap
 }
 
 func ipFamily(ip string) string {

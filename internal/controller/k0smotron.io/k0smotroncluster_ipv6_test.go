@@ -127,8 +127,7 @@ func TestHAProxyBackendBracketsIPv6Host(t *testing.T) {
 			kmc := &km.Cluster{Name: "kmc", Namespace: "default"}
 			kmc.Spec.Ingress = &km.IngressSpec{APIHost: tc.apiHost, Port: 443}
 
-			cm, err := (&kmcScope{}).generateIngressManifestsConfigMap(kmc)
-			require.NoError(t, err)
+			cm := (&kmcScope{}).generateIngressManifestsConfigMap(kmc)
 
 			assert.Contains(t, cm.Data["1_haproxy-configmap.yaml"], tc.want)
 		})
