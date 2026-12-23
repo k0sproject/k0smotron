@@ -582,7 +582,7 @@ func TestComputeAvailabilityPing(t *testing.T) {
 		// One lost read is not enough on purpose, so fail once to open the grace
 		// period, age it out, then fail again.
 		c.computeAvailability(context.Background(), scope, logr.Discard())
-		ageAvailableCondition(t, &c.availabilityFailures, scope.kcp, availabilityGracePeriod+time.Second)
+		expireAvailabilityGracePeriod(t, &c.availabilityFailures, scope.kcp)
 		c.computeAvailability(context.Background(), scope, logr.Discard())
 
 		got := availableCondition(scope.kcp)
@@ -621,7 +621,7 @@ func TestComputeAvailabilityPing(t *testing.T) {
 		}
 
 		c.computeAvailability(context.Background(), scope, logr.Discard())
-		ageAvailableCondition(t, &c.availabilityFailures, scope.kcp, availabilityGracePeriod+time.Second)
+		expireAvailabilityGracePeriod(t, &c.availabilityFailures, scope.kcp)
 		c.computeAvailability(context.Background(), scope, logr.Discard())
 
 		got := availableCondition(scope.kcp)
@@ -690,7 +690,7 @@ func TestComputeAvailabilityClientBuild(t *testing.T) {
 			// A row that reports nothing has no condition to age.
 			c.computeAvailability(context.Background(), scope, logr.Discard())
 			if _, counted := c.availabilityFailures.Load(availabilityKey(scope.kcp)); counted {
-				ageAvailableCondition(t, &c.availabilityFailures, scope.kcp, availabilityGracePeriod+time.Second)
+				expireAvailabilityGracePeriod(t, &c.availabilityFailures, scope.kcp)
 			}
 			c.computeAvailability(context.Background(), scope, logr.Discard())
 
@@ -913,15 +913,17 @@ func TestAvailabilityRequeueAfter(t *testing.T) {
 	})
 }
 
-// ageAvailableCondition backdates the condition and the in memory anchor, since the
-// anchor is what the decision reads and ageing only the condition proves nothing.
-func ageAvailableCondition(t *testing.T, failures *sync.Map, kcp availabilityReporter, age time.Duration) { //nolint:unparam // TODO: drop the parameter every caller sets alike.
+// expireAvailabilityGracePeriod backdates both the Available condition and the in
+// memory failure anchor to just past availabilityGracePeriod, so the next failing
+// check reports the condition. The anchor is what the decision reads; backdating
+// only the condition would prove nothing.
+func expireAvailabilityGracePeriod(t *testing.T, failures *sync.Map, kcp availabilityReporter) {
 	t.Helper()
 
 	got := conditions.Get(kcp, string(cpv1beta2.ControlPlaneAvailableCondition))
 	require.NotNil(t, got, "there is no condition to age")
 
-	backdated := time.Now().Add(-age)
+	backdated := time.Now().Add(-(availabilityGracePeriod + time.Second))
 	got.LastTransitionTime = metav1.NewTime(backdated)
 	conditions.Set(kcp, *got)
 
@@ -1110,7 +1112,7 @@ func TestComputeAvailabilityReportsAfterTheGracePeriod(t *testing.T) {
 	c, scope := availabilityFixture(t, srv.URL, true)
 
 	c.computeAvailability(context.Background(), scope, logr.Discard())
-	ageAvailableCondition(t, &c.availabilityFailures, scope.kcp, availabilityGracePeriod+time.Second)
+	expireAvailabilityGracePeriod(t, &c.availabilityFailures, scope.kcp)
 
 	c.computeAvailability(context.Background(), scope, logr.Discard())
 
@@ -1126,7 +1128,7 @@ func TestComputeAvailabilityRecoversOnOneGoodRead(t *testing.T) {
 	c, scope := availabilityFixture(t, srv.URL, true)
 
 	c.computeAvailability(context.Background(), scope, logr.Discard())
-	ageAvailableCondition(t, &c.availabilityFailures, scope.kcp, availabilityGracePeriod+time.Second)
+	expireAvailabilityGracePeriod(t, &c.availabilityFailures, scope.kcp)
 	c.computeAvailability(context.Background(), scope, logr.Discard())
 	require.Equal(t, metav1.ConditionFalse, availableCondition(scope.kcp).Status)
 
@@ -1338,7 +1340,7 @@ func TestHostedComputeAvailability(t *testing.T) {
 		c.ClusterCache = stubClusterCache{err: errors.New("connection refused")}
 
 		c.computeAvailability(context.Background(), cluster, kcp)
-		ageAvailableCondition(t, &c.availabilityFailures, kcp, availabilityGracePeriod+time.Second)
+		expireAvailabilityGracePeriod(t, &c.availabilityFailures, kcp)
 		c.computeAvailability(context.Background(), cluster, kcp)
 
 		got := conditions.Get(kcp, string(cpv1beta2.ControlPlaneAvailableCondition))
@@ -1360,7 +1362,7 @@ func TestHostedComputeAvailability(t *testing.T) {
 		require.Equal(t, cpv1beta2.ControlPlaneConnectionDownReason, got.Reason,
 			"both flavours have to report the same reason for the same event")
 
-		ageAvailableCondition(t, &c.availabilityFailures, kcp, availabilityGracePeriod+time.Second)
+		expireAvailabilityGracePeriod(t, &c.availabilityFailures, kcp)
 		c.computeAvailability(context.Background(), cluster, kcp)
 		got = conditions.Get(kcp, string(cpv1beta2.ControlPlaneAvailableCondition))
 		require.Equal(t, metav1.ConditionFalse, got.Status)
@@ -1553,7 +1555,7 @@ func TestAvailabilityCountsPerObject(t *testing.T) {
 
 	// Aged, or the inherited anchor is young enough that the grace period holds the
 	// report back on its own and the key scheme is never what decides.
-	ageAvailableCondition(t, failures, dead, availabilityGracePeriod+time.Second)
+	expireAvailabilityGracePeriod(t, failures, dead)
 
 	// Same namespace and name, new object.
 	fresh := newKCP("second")
