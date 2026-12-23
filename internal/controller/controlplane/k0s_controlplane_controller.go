@@ -517,6 +517,16 @@ func (c *K0sController) reconcileCertificateConditions(ctx context.Context, cont
 func (c *K0sController) reconcileConfig(ctx context.Context, controlplane *controlplane) error {
 	logger := log.FromContext(ctx)
 
+	// Without a k0s config the Cluster network still has to reach new clusters. A running cluster created
+	// without one keeps the k0s default network it was started with.
+	if controlplane.kcp.Spec.K0sConfigSpec.K0s != nil || !ptr.Deref(controlplane.kcp.Status.Initialization.ControlPlaneInitialized, false) {
+		var err error
+		controlplane.kcp.Spec.K0sConfigSpec.K0s, err = enrichK0sConfigWithClusterData(controlplane.cluster, controlplane.kcp.Spec.K0sConfigSpec.K0s)
+		if err != nil {
+			return err
+		}
+	}
+
 	if controlplane.kcp.Spec.K0sConfigSpec.K0s != nil {
 		nllbEnabled, found, err := unstructured.NestedBool(controlplane.kcp.Spec.K0sConfigSpec.K0s.Object, "spec", "network", "nodeLocalLoadBalancing", "enabled")
 		if err != nil {
@@ -551,11 +561,6 @@ func (c *K0sController) reconcileConfig(ctx context.Context, controlplane *contr
 			if err != nil {
 				return fmt.Errorf("error setting sans to the config: %w", err)
 			}
-		}
-
-		controlplane.kcp.Spec.K0sConfigSpec.K0s, err = enrichK0sConfigWithClusterData(controlplane.cluster, controlplane.kcp.Spec.K0sConfigSpec.K0s)
-		if err != nil {
-			return err
 		}
 
 		workloadClient, err := util.GetControllerRuntimeClient(ctx, c.Client, c.ClusterCache, controlplane.kcp, client.ObjectKeyFromObject(controlplane.cluster))

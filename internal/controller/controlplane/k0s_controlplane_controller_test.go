@@ -179,7 +179,11 @@ func TestK0sConfigEnrichmentIPFamilies(t *testing.T) {
 		{
 			name:    "IPv6 single-stack",
 			cluster: newCluster([]string{"fd00::/108"}, []string{"fd01::/108"}),
-			want:    map[string]any{"podCIDR": "fd00::/108", "serviceCIDR": "fd01::/108"},
+			want: map[string]any{
+				"podCIDR":     "fd00::/108",
+				"serviceCIDR": "fd01::/108",
+				"kuberouter":  map[string]any{"extraArgs": map[string]any{"router-id": "generate"}},
+			},
 		},
 	}
 
@@ -230,6 +234,32 @@ func TestK0sConfigEnrichmentIPFamilies(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, found)
 		require.False(t, enabled)
+	})
+
+	t.Run("IPv6 single-stack keeps the user's kube-router args", func(t *testing.T) {
+		k0sConfig := &unstructured.Unstructured{Object: map[string]any{
+			"spec": map[string]any{"network": map[string]any{
+				"kuberouter": map[string]any{"extraArgs": map[string]any{"router-id": "10.0.0.1", "v": "2"}},
+			}},
+		}}
+		actual, err := enrichK0sConfigWithClusterData(newCluster([]string{"fd00::/108"}, []string{"fd01::/108"}), k0sConfig)
+		require.NoError(t, err)
+
+		extraArgs, _, err := unstructured.NestedStringMap(actual.Object, "spec", "network", "kuberouter", "extraArgs")
+		require.NoError(t, err)
+		require.Equal(t, map[string]string{"router-id": "10.0.0.1", "v": "2"}, extraArgs)
+	})
+
+	t.Run("IPv6 single-stack leaves other CNI providers alone", func(t *testing.T) {
+		k0sConfig := &unstructured.Unstructured{Object: map[string]any{
+			"spec": map[string]any{"network": map[string]any{"provider": "calico"}},
+		}}
+		actual, err := enrichK0sConfigWithClusterData(newCluster([]string{"fd00::/108"}, []string{"fd01::/108"}), k0sConfig)
+		require.NoError(t, err)
+
+		_, found, err := unstructured.NestedFieldNoCopy(actual.Object, "spec", "network", "kuberouter")
+		require.NoError(t, err)
+		require.False(t, found)
 	})
 }
 
