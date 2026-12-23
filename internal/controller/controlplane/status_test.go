@@ -1709,14 +1709,9 @@ func TestHostedComputeStatusDoesNotHalfWriteTheCounters(t *testing.T) {
 	require.Equal(t, int32(3), ptr.Deref(kcp.Status.UpToDateReplicas, 0))
 }
 
-// controlPlanePod is one hosted control plane pod, ready or not, as computeStatus
-// counts them.
-func controlPlanePod(name string, ready bool) *corev1.Pod { //nolint:unparam // TODO: drop the parameter every caller sets alike.
-	status := corev1.ConditionFalse
-	if ready {
-		status = corev1.ConditionTrue
-	}
-
+// notReadyControlPlanePod is one hosted control plane pod that is not ready, as
+// computeStatus counts them.
+func notReadyControlPlanePod(name string) *corev1.Pod {
 	return &corev1.Pod{
 		Name:      name,
 		Namespace: "default",
@@ -1725,7 +1720,7 @@ func controlPlanePod(name string, ready bool) *corev1.Pod { //nolint:unparam // 
 			"cluster.x-k8s.io/control-plane": "true",
 		},
 		Status: corev1.PodStatus{
-			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: status}},
+			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionFalse}},
 		},
 	}
 }
@@ -1745,9 +1740,9 @@ func TestHostedComputeStatusCounters(t *testing.T) {
 	cl := fake.NewClientBuilder().WithScheme(hostedStatusScheme(t)).
 		WithObjects(
 			&kapi.Cluster{Name: "test", Namespace: "default"},
-			controlPlanePod("cp-0", false),
-			controlPlanePod("cp-1", false),
-			controlPlanePod("cp-2", false),
+			notReadyControlPlanePod("cp-0"),
+			notReadyControlPlanePod("cp-1"),
+			notReadyControlPlanePod("cp-2"),
 		).Build()
 	c := &K0smotronController{
 		Client:       cl,
