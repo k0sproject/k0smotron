@@ -38,8 +38,7 @@ func (scope *kmcScope) reconcileIngress(ctx context.Context, kmc *km.Cluster) er
 
 	configMap := scope.generateIngressManifestsConfigMap(kmc)
 	_ = kcontrollerutil.SetExternalOwnerReference(kmc, &configMap, scope.client.Scheme(), scope.externalOwner)
-	err := scope.reconcileResource(ctx, kmc, &configMap)
-	if err != nil {
+	if err := scope.reconcileResource(ctx, kmc, &configMap); err != nil {
 		return fmt.Errorf("failed to patch haproxy configmap for ingress: %w", err)
 	}
 
@@ -49,12 +48,9 @@ func (scope *kmcScope) reconcileIngress(ctx context.Context, kmc *km.Cluster) er
 	// pointed at the ingress endpoint.
 	native := kmc.Spec.HasNativeIngressKonnectivity()
 	if !native {
-		configMap, err = scope.generateKonnectivityIngressConfigMap(kmc)
-		if err != nil {
-			return fmt.Errorf("failed to generate konnectivity ingress configmap: %w", err)
-		}
+		configMap = scope.generateKonnectivityIngressConfigMap(kmc)
 		_ = kcontrollerutil.SetExternalOwnerReference(kmc, &configMap, scope.client.Scheme(), scope.externalOwner)
-		if err = scope.reconcileResource(ctx, kmc, &configMap); err != nil {
+		if err := scope.reconcileResource(ctx, kmc, &configMap); err != nil {
 			return fmt.Errorf("failed to reconcile konnectivity configmap for ingress: %w", err)
 		}
 	}
@@ -308,7 +304,7 @@ func ipFamily(ip string) string {
 	return string(corev1.IPv4Protocol)
 }
 
-func (scope *kmcScope) generateKonnectivityIngressConfigMap(kmc *km.Cluster) (corev1.ConfigMap, error) { //nolint:unparam // TODO: drop the error that is always nil.
+func (scope *kmcScope) generateKonnectivityIngressConfigMap(kmc *km.Cluster) corev1.ConfigMap {
 	configMap := corev1.ConfigMap{
 		Kind:        "ConfigMap",
 		APIVersion:  "v1",
@@ -411,7 +407,7 @@ spec:
 		},
 	}
 
-	return configMap, nil
+	return configMap
 }
 
 func (scope *kmcScope) generateIngress(kmc *km.Cluster) v1.Ingress {
