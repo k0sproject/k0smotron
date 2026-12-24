@@ -39,7 +39,6 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/cluster-api/controllers/clustercache"
 	"sigs.k8s.io/cluster-api/controllers/external"
 	"sigs.k8s.io/cluster-api/util/contract"
@@ -683,8 +682,8 @@ func (c *K0smotronController) computeStatus(ctx context.Context, cluster *cluste
 	if err != nil {
 		return err
 	}
-	minimumVersion := *desiredVersion
 
+	var allVersionsInCluster []string
 	for _, pod := range contolPlanePods.Items {
 		isPodReady := false
 		for _, c := range pod.Status.Conditions {
@@ -707,6 +706,8 @@ func (c *K0smotronController) computeStatus(ctx context.Context, cluster *cluste
 		if err != nil {
 			return err
 		}
+		allVersionsInCluster = append(allVersionsInCluster, currentVersion.String())
+
 		// Align version format in spec to the current version format for comparison. DO NOT modify version format in spec.
 		currentVersion, err = alignToSpecVersionFormat(desiredVersion, currentVersion)
 		if err != nil {
@@ -716,10 +717,6 @@ func (c *K0smotronController) computeStatus(ctx context.Context, cluster *cluste
 		if desiredVersion.Equal(currentVersion) {
 			upToDateReplicas++
 		}
-
-		if currentVersion.LessThan(&minimumVersion) {
-			minimumVersion = *currentVersion
-		}
 	}
 
 	kcp.Status.Replicas = new(replicas)
@@ -727,8 +724,10 @@ func (c *K0smotronController) computeStatus(ctx context.Context, cluster *cluste
 	kcp.Status.ReadyReplicas = new(int32(readyReplicas))
 	kcp.Status.AvailableReplicas = new(replicas - int32(unavailableReplicas))
 
-	if ptr.Deref(kcp.Status.ReadyReplicas, 0) > 0 {
-		kcp.Status.Version = minimumVersion.String()
+	kcp.Status.Versions = aggregatedVersions(allVersionsInCluster)
+
+	if len(kcp.Status.Versions) > 0 {
+		kcp.Status.Version = kcp.Status.Versions[0].Version
 	}
 
 	setHostedScalingConditions(kcp, replicas, int32(upToDateReplicas))
