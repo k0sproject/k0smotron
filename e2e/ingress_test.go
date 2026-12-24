@@ -20,9 +20,12 @@ package e2e
 
 import (
 	"bytes"
+	"context"
 	"fmt"
+	"net/netip"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,6 +39,7 @@ import (
 	podexec "github.com/k0sproject/k0smotron/v2/internal/exec"
 	"github.com/k0sproject/k0smotron/v2/internal/util"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/cluster-api/test/framework"
 	capiframework "sigs.k8s.io/cluster-api/test/framework"
@@ -79,6 +83,17 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 		// Detect kind IP for DNS names
 		kindIP := detectKindIP(t)
 		t.Logf("Detected kind IP: %s", kindIP)
+		templateFlavor := flavor
+		addr, err := netip.ParseAddr(kindIP)
+		require.NoError(t, err, "kind IP %q is not a valid address", kindIP)
+		if addr.Is6() {
+			// Only kube-router has an IPv6 overlay.
+			if flavor != "ingress" {
+				t.Skipf("flavor %q has no IPv6 template", flavor)
+			}
+			serveKindHostDNS(t, bootstrapClusterProxy.GetClient(), ipDNSName(kindIP), kindIP)
+			templateFlavor += "-ipv6"
+		}
 
 		// Create test file secret for the cluster template
 		testFileSecret := &corev1.Secret{
@@ -95,7 +110,7 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 			ClusterctlConfigPath:     clusterctlConfigPath,
 			KubeconfigPath:           bootstrapClusterProxy.GetKubeconfigPath(),
 			InfrastructureProvider:   "docker",
-			Flavor:                   flavor,
+			Flavor:                   templateFlavor,
 			Namespace:                workloadClusterNamespace,
 			ClusterName:              workloadClusterName,
 			KubernetesVersion:        e2eConfig.MustGetVariable(KubernetesVersion),
@@ -105,13 +120,18 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 				"CLUSTER_NAME": workloadClusterName,
 				"NAMESPACE":    workloadClusterNamespace,
 				"KIND_IP":      kindIP,
+				"KIND_HOST":    ipDNSName(kindIP),
 				"HAPROXY_PORT": "32143", // HAProxy svc NodePort for HTTPS
 			},
 		})
 
 		// Apply the cluster template yaml
 		require.Eventually(t, func() bool {
-			return bootstrapClusterProxy.CreateOrUpdate(ctx, workloadClusterTemplate) == nil
+			err := bootstrapClusterProxy.CreateOrUpdate(ctx, workloadClusterTemplate)
+			if err != nil {
+				t.Logf("apply: %v", err)
+			}
+			return err == nil
 		}, 10*time.Second, 1*time.Second, "Failed to apply the cluster template")
 
 		// Wait for the cluster to be ready using the utility function
@@ -156,8 +176,8 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			return *md.Status.ReadyReplicas == 2
-		}, 5*time.Minute, 10*time.Second, "MachineDeployment failed to become ready")
+			return md.Status.ReadyReplicas != nil && *md.Status.ReadyReplicas == 2
+		}, 15*time.Minute, 10*time.Second, "MachineDeployment failed to become ready")
 
 		fmt.Println("Check kube api connection from the nodes through the proxy")
 		machineList := &clusterv1.MachineList{}
@@ -170,7 +190,15 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 		}))
 		wcs, err := kubernetes.NewForConfig(workloadCluster.GetRESTConfig())
 		require.NoError(t, err, "Should get workload clientset")
-		require.NoError(t, common.WaitForDaemonSet(ctx, wcs, "konnectivity-agent"))
+		if addr.Is6() {
+			// konnectivity-agent resolves the konnectivity host through the workload CoreDNS.
+			// k0s may re-render the Corefile (e.g. on node count changes) and drop the zone,
+			// so patch it only once both workers are up.
+			serveKindHostDNS(t, workloadCluster.GetClient(), ipDNSName(kindIP), kindIP)
+		}
+		dsCtx, dsCancel := context.WithTimeout(ctx, 5*time.Minute)
+		defer dsCancel()
+		require.NoError(t, common.WaitForDaemonSet(dsCtx, wcs, "konnectivity-agent"))
 
 		podList := &corev1.PodList{}
 		err = bootstrapClusterProxy.GetClient().List(ctx, podList, client.InNamespace(testNamespace.Name))
@@ -180,12 +208,16 @@ func ingressSupportSpec(flavor string) func(t *testing.T) {
 		t.Logf("Konnectivity agent logs:\n%s", out)
 		require.Contains(t, out, "successfully connected to new proxy server")
 
+		// The kubernetes Service VIP is the first address of the service CIDR.
+		svcCIDR := netip.MustParsePrefix(e2eConfig.MustGetVariable("SERVICE_CIDR"))
+		healthzURL := "https://" + netip.AddrPortFrom(svcCIDR.Addr().Next(), 443).String() + "/healthz"
+
 		for _, m := range machineList.Items {
 			var (
 				stdout bytes.Buffer
 				stderr bytes.Buffer
 			)
-			cmd := exec.CommandContext(ctx, "docker", "exec", m.Name, "curl", "https://10.128.0.1/healthz", "--cacert", "/etc/haproxy/certs/ca.crt")
+			cmd := exec.CommandContext(ctx, "docker", "exec", m.Name, "curl", healthzURL, "--cacert", "/etc/haproxy/certs/ca.crt")
 			cmd.Stdout = &stdout
 			cmd.Stderr = &stderr
 			err = cmd.Run()
@@ -219,8 +251,58 @@ func detectKindIP(t *testing.T) string {
 	return ""
 }
 
+// ipDNSName returns a wildcard DNS name resolving to ip. nip.io can't encode IPv6,
+// sslip.io can, with ':' replaced by '-'. A label can't start or end with '-', so a
+// leading or trailing "::" gets a '0' as sslip.io documents.
+func ipDNSName(ip string) string {
+	if !netip.MustParseAddr(ip).Is6() {
+		return ip + ".nip.io"
+	}
+	label := strings.ReplaceAll(ip, ":", "-")
+	if strings.HasPrefix(label, "-") {
+		label = "0" + label
+	}
+	if strings.HasSuffix(label, "-") {
+		label += "0"
+	}
+	return label + ".sslip.io"
+}
+
 func installHAProxyIngress(t *testing.T, bootstrapClusterProxy capiframework.ClusterProxy) {
 	out, err := exec.CommandContext(ctx, "kubectl", "--kubeconfig", bootstrapClusterProxy.GetKubeconfigPath(), "apply", "-f", "./data/haproxy-ingress.yaml").CombinedOutput()
 	t.Log("haproxy ingress installation logs: ", string(out))
 	require.NoError(t, err, "should apply HAProxy yaml")
+}
+
+// IPv6 kind pods can't reach an upstream resolver; answer the ingress hostnames from CoreDNS.
+// The zone is only added if missing, so calling this again on a shared cluster is a no-op.
+func serveKindHostDNS(t *testing.T, c client.Client, host, ip string) {
+	cm := &corev1.ConfigMap{}
+	require.NoError(t, c.Get(ctx, client.ObjectKey{Namespace: "kube-system", Name: "coredns"}, cm))
+	require.Contains(t, cm.Data, "Corefile", "coredns ConfigMap has no Corefile")
+	zone := host + ":53 {"
+	if strings.Contains(cm.Data["Corefile"], zone) {
+		return
+	}
+	cm.Data["Corefile"] += fmt.Sprintf("\n%s\n    template IN AAAA {\n        answer \"{{ .Name }} 60 IN AAAA %s\"\n    }\n    template IN A {\n        rcode NOERROR\n    }\n}\n", zone, ip)
+	require.NoError(t, c.Update(ctx, cm))
+
+	// Don't wait for the ConfigMap volume sync and the reload plugin; restart CoreDNS so the
+	// zone is served before anything asks for it.
+	key := client.ObjectKey{Namespace: "kube-system", Name: "coredns"}
+	deploy := &appsv1.Deployment{}
+	require.NoError(t, c.Get(ctx, key, deploy))
+	if deploy.Spec.Template.Annotations == nil {
+		deploy.Spec.Template.Annotations = map[string]string{}
+	}
+	deploy.Spec.Template.Annotations["kubectl.kubernetes.io/restartedAt"] = time.Now().Format(time.RFC3339)
+	require.NoError(t, c.Update(ctx, deploy))
+	require.Eventually(t, func() bool {
+		if err := c.Get(ctx, key, deploy); err != nil {
+			return false
+		}
+		s := deploy.Status
+		return s.ObservedGeneration >= deploy.Generation && s.UpdatedReplicas == *deploy.Spec.Replicas &&
+			s.Replicas == s.UpdatedReplicas && s.AvailableReplicas == s.UpdatedReplicas
+	}, 2*time.Minute, 2*time.Second, "coredns rollout did not finish")
 }

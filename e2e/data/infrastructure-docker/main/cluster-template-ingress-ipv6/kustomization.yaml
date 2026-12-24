@@ -1,0 +1,34 @@
+# IPv6-only workarounds for the kube-router ingress flavor. ingress_test.go picks this
+# flavor when the kind cluster is IPv6.
+resources:
+- ../cluster-template-ingress
+
+patches:
+  # kube-router derives its BGP router-id from the node's IPv4 address and fails on
+  # IPv6-only nodes unless asked to generate one.
+  - target:
+      group: controlplane.cluster.x-k8s.io
+      version: v1beta1
+      kind: K0smotronControlPlane
+    patch: |
+      - op: add
+        path: /spec/k0sConfig/spec/network
+        value:
+          kuberouter:
+            extraArgs:
+              router-id: generate
+  - target:
+      group: bootstrap.cluster.x-k8s.io
+      version: v1beta1
+      kind: K0sWorkerConfigTemplate
+    patch: |
+      # kubelet picks the IPv4 address by default; "::" makes it prefer the node's IPv6 one.
+      - op: add
+        path: /spec/template/spec/args
+        value:
+          - "--kubelet-extra-args=--node-ip=::"
+      # IPv6 kind nodes have no upstream DNS, so sslip.io names don't resolve on the worker.
+      - op: add
+        path: /spec/template/spec/preStartCommands
+        value:
+          - echo "${KIND_IP} kube-api.${KIND_HOST} konnectivity.${KIND_HOST}" >> /etc/hosts
