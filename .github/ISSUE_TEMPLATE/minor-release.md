@@ -2,7 +2,7 @@
 name: Minor release
 about: Track the work for a k0smotron minor release (maintainers)
 title: Release vX.Y (Cluster API vA.B)
-labels: ''
+labels: 'release, keep'
 assignees: ''
 ---
 

@@ -135,11 +135,11 @@ Before starting a release, ensure that:
 
 ## Create a Git tag
 
-Tag the branch you release from, following semantic versioning (for example `v1.6.0`). Then push the tag to GitHub. For a patch release from a release branch, use `release-X.Y` instead of `main`:
+Tag the branch you release from, following semantic versioning (for example `v1.6.0`). Then push the tag to GitHub:
 
 ```shell
-git checkout main
-git pull --ff-only origin main
+git checkout <branch>            # main, or release-X.Y for a patch release
+git pull --ff-only origin <branch>
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
