@@ -19,6 +19,7 @@ package v1beta2
 import (
 	"crypto/md5"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/k0sproject/version"
@@ -334,7 +335,7 @@ func (i *IngressSpec) Validate(clusterVersion string) (admission.Warnings, error
 
 	for _, iv := range ingressCompatibleVersions {
 		if v.Segments()[1] == iv.Segments()[1] {
-			if v.Core().LessThan(iv.Core()) {
+			if slices.Compare(v.Segments(), iv.Segments()) < 0 {
 				return warnings, fmt.Errorf("ingress controller is not supported with k0s version %s, minimum supported version for ingress is %s", clusterVersion, iv.String())
 			}
 		}
@@ -394,7 +395,7 @@ func (c *ClusterSpec) GetImage() string {
 // agent honors spec.konnectivity.externalAddress (k0s commit c5b3a4ef, first
 // released in v1.35.1+k0s.0). Below this, the field is accepted but silently
 // ignored, so k0smotron must ship its own konnectivity agent manifest for the
-// ingress topology. Compared on Core() (major.minor.patch) since the
+// ingress topology. Compared on Segments() (major.minor.patch) since the
 // "+k0s.N"/"-k0s.N" build suffix is not meaningful for this decision.
 var nativeKonnectivityMinVersion = version.MustParse("v1.35.1")
 
@@ -412,7 +413,7 @@ func (c *ClusterSpec) HasNativeIngressKonnectivity() bool {
 	if err != nil {
 		return false
 	}
-	return !v.Core().LessThan(nativeKonnectivityMinVersion.Core())
+	return slices.Compare(v.Segments(), nativeKonnectivityMinVersion.Segments()) >= 0
 }
 
 // GetConditions returns the conditions of the Cluster status.

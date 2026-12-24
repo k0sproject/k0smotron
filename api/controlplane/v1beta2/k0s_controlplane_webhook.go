@@ -126,7 +126,7 @@ func (v *K0sControlPlaneValidator) ValidateUpdate(_ context.Context, oldKcp, new
 		}
 
 		// According to the Kubernetes skew policy, we can't upgrade more than one minor version at a time.
-		if newV.Core().Segments()[1]-oldV.Core().Segments()[1] > 1 {
+		if newV.Segments()[1]-oldV.Segments()[1] > 1 {
 			return warnings, fmt.Errorf("upgrading more than one minor version at a time is not allowed by the Kubernetes skew policy")
 		}
 	}
@@ -220,7 +220,7 @@ func denyIncompatibleProvisioners(kcp *K0sControlPlane, prefix *field.Path) *fie
 
 func denyIncompatibleK0sVersions(kcp *K0sControlPlane, prefix *field.Path) *field.Error {
 	var incompatibleVersions = map[string]string{
-		"1.31.1": "v1.31.2+",
+		"v1.31.1": "v1.31.2+",
 	}
 
 	versionPath := prefix.Child("version")
@@ -233,7 +233,7 @@ func denyIncompatibleK0sVersions(kcp *K0sControlPlane, prefix *field.Path) *fiel
 		return field.Invalid(versionPath, kcp.Spec.Version, fmt.Sprintf("failed to parse version: %v", err))
 	}
 
-	if vv, ok := incompatibleVersions[v.Core().String()]; ok {
+	if vv, ok := incompatibleVersions[v.Patch()]; ok {
 		return field.Invalid(versionPath, kcp.Spec.Version,
 			fmt.Sprintf("version %s is not compatible with K0sControlPlane, use %s", kcp.Spec.Version, vv))
 	}

@@ -79,7 +79,7 @@ func (v *K0smotronControlPlaneValidator) ValidateUpdate(_ context.Context, oldKc
 		}
 
 		// According to the Kubernetes skew policy, we can't upgrade more than one minor version at a time.
-		if newV.Core().Segments()[1]-oldV.Core().Segments()[1] > 1 {
+		if newV.Segments()[1]-oldV.Segments()[1] > 1 {
 			return warnings, fmt.Errorf("upgrading more than one minor version at a time is not allowed by the Kubernetes skew policy")
 		}
 	}
