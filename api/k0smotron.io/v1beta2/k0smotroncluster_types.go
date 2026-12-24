@@ -156,8 +156,9 @@ type ClusterSpec struct {
 	// ServiceAccount defines the service account to be used by both k0s and etcd StatefulSets.
 	//+kubebuilder:validation:Optional
 	ServiceAccount string `json:"serviceAccount,omitempty"`
-	// Version defines the k0s version to be deployed. If empty k0smotron
-	// will pick it automatically.
+	// Version defines the k0s version to be deployed. If empty, k0smotron sets it on
+	// creation to the current k0s stable version, or to a built-in default version
+	// if the stable version can't be fetched. Once set, it is not changed automatically.
 	//+kubebuilder:validation:Optional
 	Version string `json:"version,omitempty"`
 	// ExternalAddress defines k0s external address. See https://docs.k0sproject.io/stable/configuration/#specapi
@@ -360,7 +361,7 @@ type Mount struct {
 const (
 	defaultK0SImage = "quay.io/k0sproject/k0s"
 	// DefaultK0SVersion is the default k0s version used by k0smotron if no version is specified in the ClusterSpec.
-	DefaultK0SVersion = "v1.27.9-k0s.0"
+	DefaultK0SVersion = "v1.37.3-k0s.0"
 	// DefaultK0SSuffix is the default suffix added to the k0s version if no suffix is specified.
 	// This is needed because k0s images are tagged with -k0s.X suffix.
 	DefaultK0SSuffix = "k0s.0"
