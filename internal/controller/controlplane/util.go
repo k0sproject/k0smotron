@@ -205,6 +205,14 @@ func enrichK0sConfigWithClusterData(cluster *clusterv1.Cluster, k0sConfig *unstr
 	case hasV6:
 		setIfNotEmpty(clusterNetworkValues, "podCIDR", podV6)
 		setIfNotEmpty(clusterNetworkValues, "serviceCIDR", serviceV6)
+		// kube-router derives its BGP router-id from the node's IPv4 address, which an IPv6-only node lacks.
+		var provider string
+		if k0sConfig != nil {
+			provider, _, _ = unstructured.NestedString(k0sConfig.Object, "spec", "network", "provider")
+		}
+		if provider == "" || provider == "kuberouter" {
+			clusterNetworkValues["kuberouter"] = map[string]any{"extraArgs": map[string]any{"router-id": "generate"}}
+		}
 	default:
 		setIfNotEmpty(clusterNetworkValues, "podCIDR", podV4)
 		setIfNotEmpty(clusterNetworkValues, "serviceCIDR", serviceV4)

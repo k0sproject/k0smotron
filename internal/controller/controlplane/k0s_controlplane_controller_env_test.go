@@ -738,6 +738,47 @@ func TestReconcileK0sConfigNotProvided(t *testing.T) {
 	require.Nil(t, kcp.Spec.K0sConfigSpec.K0s)
 }
 
+func TestReconcileK0sConfigNotProvidedWithClusterNetwork(t *testing.T) {
+	ns, err := testEnv.CreateNamespace(ctx, "test-reconcile-config-k0sconfig-not-provided-cluster-network")
+	require.NoError(t, err)
+
+	cluster, kcp, _ := createClusterWithControlPlane(ns.Name)
+	cluster.Spec.ClusterNetwork.Pods.CIDRBlocks = []string{"fd00:10:244::/104"}
+	cluster.Spec.ClusterNetwork.Services.CIDRBlocks = []string{"fd00:10:96::/108"}
+	require.NoError(t, testEnv.Create(ctx, cluster))
+
+	kcp.Spec.K0sConfigSpec.K0s = nil
+	require.NoError(t, testEnv.Create(ctx, kcp))
+
+	defer func(do ...client.Object) {
+		require.NoError(t, testEnv.Cleanup(ctx, do...))
+	}(kcp, cluster, ns)
+
+	r := &K0sController{
+		Client:       testEnv,
+		APIReader:    testEnv.GetAPIReader(),
+		ClusterCache: clustercache.NewFakeClusterCache(fake.NewClientBuilder().Build(), client.ObjectKey{Name: "another-cluster", Namespace: "another-namespace"}),
+	}
+
+	t.Run("new cluster gets the Cluster network", func(t *testing.T) {
+		cp := controlplane{cluster: cluster, kcp: kcp.DeepCopy()}
+		require.NoError(t, r.reconcileConfig(ctx, &cp))
+		require.NotNil(t, cp.kcp.Spec.K0sConfigSpec.K0s)
+
+		network, _, err := unstructured.NestedMap(cp.kcp.Spec.K0sConfigSpec.K0s.Object, "spec", "network")
+		require.NoError(t, err)
+		require.Equal(t, "fd00:10:244::/104", network["podCIDR"])
+		require.Equal(t, "fd00:10:96::/108", network["serviceCIDR"])
+	})
+
+	t.Run("initialized cluster keeps the k0s defaults", func(t *testing.T) {
+		cp := controlplane{cluster: cluster, kcp: kcp.DeepCopy()}
+		cp.kcp.Status.Initialization.ControlPlaneInitialized = new(true)
+		require.NoError(t, r.reconcileConfig(ctx, &cp))
+		require.Nil(t, cp.kcp.Spec.K0sConfigSpec.K0s)
+	})
+}
+
 func TestReconcileK0sConfigWithNLLBEnabled(t *testing.T) {
 	ns, err := testEnv.CreateNamespace(ctx, "test-reconcile-config-nllb-enabled")
 	require.NoError(t, err)
