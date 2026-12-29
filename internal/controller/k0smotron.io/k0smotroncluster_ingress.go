@@ -25,7 +25,9 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	kcontrollerutil "github.com/k0sproject/k0smotron/v2/internal/controller/util"
@@ -110,7 +112,27 @@ func (scope *kmcScope) reconcileIngress(ctx context.Context, kmc *km.Cluster) er
 		return scope.reconcileResource(ctx, kmc, &ingress)
 	}
 
-	return nil
+	return scope.deleteIngress(ctx, kmc)
+}
+
+// deleteIngress deletes the Ingress of the cluster if k0smotron created it. An
+// Ingress the user created stays, even under the same name.
+func (scope *kmcScope) deleteIngress(ctx context.Context, kmc *km.Cluster) error {
+	ingress := &v1.Ingress{}
+	err := scope.client.Get(ctx, client.ObjectKey{Namespace: kmc.Namespace, Name: kmc.GetIngressName()}, ingress)
+	if err != nil {
+		return client.IgnoreNotFound(err)
+	}
+
+	var owner metav1.Object = kmc
+	if scope.externalOwner != nil {
+		owner = scope.externalOwner
+	}
+	if !metav1.IsControlledBy(ingress, owner) {
+		return nil
+	}
+
+	return client.IgnoreNotFound(scope.client.Delete(ctx, ingress))
 }
 
 const (

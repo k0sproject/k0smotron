@@ -216,7 +216,7 @@ The certificate secrets follow the pattern: `<cluster-name>-<certificate-type>`
 - **Name**: `kmc-<cluster-name>`
 - **Component**: `ingress`
 - **Purpose**: Kubernetes Ingress resource for API server and Konnectivity access
-- **Condition**: Created when `spec.ingress.deploy` is `true` (default)
+- **Condition**: Created when `spec.ingress.deploy` is `true` (default), deleted when it is set to `false`
 - **Example**: `kmc-docker-test`
 
 ### External Cluster Resources
