@@ -26,7 +26,10 @@ import (
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 	"github.com/k0sproject/k0smotron/v2/internal/controller/util"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 func mustMarshal(v any) string {
@@ -244,4 +247,24 @@ func TestClusterReconciler_serviceLoadBalancerClass(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// With a remote host cluster, scope.client points at a cluster that has no Cluster
+// object (the scheme here does not even register the type), so the load balancer
+// address must only be set in memory and persisted by the reconciler's patch helper.
+func TestReconcileServicesLoadBalancerAddressWithRemoteHost(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(scheme))
+
+	kmc := &km.Cluster{Name: "demo", Namespace: "default", Spec: km.ClusterSpec{
+		Service: km.ServiceSpec{Type: v1.ServiceTypeLoadBalancer, APIPort: 6443, KonnectivityPort: 8132},
+	}}
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(&v1.Service{
+		Name: kmc.GetLoadBalancerServiceName(), Namespace: "default",
+		Status: v1.ServiceStatus{LoadBalancer: v1.LoadBalancerStatus{Ingress: []v1.LoadBalancerIngress{{IP: "203.0.113.10"}}}},
+	}).Build()
+	scope := &kmcScope{client: c}
+
+	require.NoError(t, scope.reconcileServices(t.Context(), kmc))
+	assert.Equal(t, "203.0.113.10", kmc.Spec.ExternalAddress)
 }

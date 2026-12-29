@@ -150,12 +150,7 @@ func (scope *kmcScope) reconcileServices(ctx context.Context, kmc *km.Cluster) (
 				if svc.Status.LoadBalancer.Ingress[0].IP != "" {
 					kmc.Spec.ExternalAddress = svc.Status.LoadBalancer.Ingress[0].IP
 				}
-				logger.Info("Loadbalancer address available, updating Cluster object", "address", kmc.Spec.ExternalAddress)
-
-				err := scope.client.Update(ctx, kmc) //nolint:forbidigo // updating the Cluster object itself, not a generated resource
-				if err != nil {
-					return false, err
-				}
+				logger.Info("Loadbalancer address available", "address", kmc.Spec.ExternalAddress)
 				return true, nil
 			}
 			return false, nil
