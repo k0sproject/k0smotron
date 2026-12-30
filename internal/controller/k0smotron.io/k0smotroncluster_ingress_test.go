@@ -23,7 +23,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 )
@@ -260,4 +265,58 @@ func TestKubernetesServiceIPFamilyFollowsServiceIP(t *testing.T) {
 			assert.Contains(t, svc, tc.want)
 		})
 	}
+}
+
+func TestReconcileIngress_deployDisabled(t *testing.T) {
+	newScope := func(objs ...client.Object) *kmcScope {
+		scheme := runtime.NewScheme()
+		require.NoError(t, corev1.AddToScheme(scheme))
+		require.NoError(t, networkingv1.AddToScheme(scheme))
+		require.NoError(t, km.AddToScheme(scheme))
+		return &kmcScope{client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()}
+	}
+	newCluster := func(deploy bool) *km.Cluster {
+		return &km.Cluster{Name: "kmc", Namespace: "default", UID: "cluster-uid", Spec: km.ClusterSpec{
+			Service: km.ServiceSpec{Type: corev1.ServiceTypeClusterIP, APIPort: 30443, KonnectivityPort: 30132},
+			Ingress: &km.IngressSpec{Deploy: new(deploy), APIHost: "api.example.com", KonnectivityHost: "konnectivity.example.com", Port: 443},
+		}}
+	}
+	ingressNames := func(scope *kmcScope) []string {
+		list := &networkingv1.IngressList{}
+		require.NoError(t, scope.client.List(t.Context(), list))
+		names := []string{}
+		for _, ingress := range list.Items {
+			names = append(names, ingress.Name)
+		}
+		return names
+	}
+
+	for _, tc := range []struct {
+		name          string
+		externalOwner client.Object
+	}{
+		{"deletes the Ingress it created", nil},
+		{"deletes the Ingress it created in a remote host cluster", &corev1.ConfigMap{Name: "kmc-root-owner", Namespace: "default", UID: "external-owner-uid"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			scope, kmc := newScope(), newCluster(true)
+			scope.externalOwner = tc.externalOwner
+			require.NoError(t, scope.reconcileIngress(t.Context(), kmc))
+			require.Equal(t, []string{"kmc-kmc"}, ingressNames(scope))
+			manifests := kmc.Spec.Manifests
+
+			kmc.Spec.Ingress.Deploy = new(false)
+			require.NoError(t, scope.reconcileIngress(t.Context(), kmc))
+			assert.Empty(t, ingressNames(scope))
+			assert.Equal(t, manifests, kmc.Spec.Manifests, "the workload cluster still uses the ingress hosts")
+
+			require.NoError(t, scope.reconcileIngress(t.Context(), kmc), "nothing left to delete")
+		})
+	}
+
+	t.Run("keeps an Ingress it didn't create", func(t *testing.T) {
+		scope := newScope(&networkingv1.Ingress{Name: "kmc-kmc", Namespace: "default"})
+		require.NoError(t, scope.reconcileIngress(t.Context(), newCluster(false)))
+		assert.Equal(t, []string{"kmc-kmc"}, ingressNames(scope))
+	})
 }
