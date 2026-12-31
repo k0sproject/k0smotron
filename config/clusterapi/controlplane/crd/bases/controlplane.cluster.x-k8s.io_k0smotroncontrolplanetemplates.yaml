@@ -266,6 +266,12 @@ spec:
                               Deploy defines whether to deploy an ingress resource for the cluster or let the user do it manually.
                               Default: true
                             type: boolean
+                          haproxyImage:
+                            description: |-
+                              HAProxyImage defines the image of the HAProxy that runs on each worker node, as a full
+                              reference with a tag or digest. Its pull policy follows spec.k0sConfig.spec.images.default_pull_policy.
+                              Default: haproxy:2.8
+                            type: string
                           konnectivityHost:
                             type: string
                           port:
@@ -5153,6 +5159,12 @@ spec:
                               Deploy defines whether to deploy an ingress resource for the cluster or let the user do it manually.
                               Default: true
                             type: boolean
+                          haproxyImage:
+                            description: |-
+                              HAProxyImage defines the image of the HAProxy that runs on each worker node, as a full
+                              reference with a tag or digest. Its pull policy follows spec.k0sConfig.spec.images.default_pull_policy.
+                              Default: haproxy:2.8
+                            type: string
                           konnectivityHost:
                             type: string
                           port:

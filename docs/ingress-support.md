@@ -89,6 +89,20 @@ spec:
       haproxy.org/ssl-passthrough: "true"
 ```
 
+### HAProxy Image
+
+The HAProxy sidecar uses `haproxy:2.8` by default. Set `ingress.haproxyImage` to pin it by digest or to pull it from a
+mirror or private registry. Its pull policy follows `spec.k0sConfig.spec.images.default_pull_policy`, the same setting
+the konnectivity agent uses.
+
+```yaml
+spec:
+  ingress:
+    apiHost: kube-api.example.com
+    konnectivityHost: konnectivity.example.com
+    haproxyImage: registry.example.com/mirror/haproxy:2.8.16@sha256:<digest>
+```
+
 ## Manual Worker Setup for Standalone Clusters
 
 When using standalone k0smotron clusters with ingress support, you need to manually add certificates for the HAProxy sidecar on each worker node.
