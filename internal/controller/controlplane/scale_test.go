@@ -660,3 +660,65 @@ func TestReconcileMachineDeletionsHoldsAfterReleasingAHook(t *testing.T) {
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(leaving), released))
 	require.NotContains(t, released.Annotations, cpv1beta2.K0ControlPlanePreTerminateHookCleanupAnnotation)
 }
+
+func TestReconcileMachineDeletionsPassesOverADrainingMachine(t *testing.T) {
+	scheme := machineScheme(t)
+	hook := cpv1beta2.K0ControlPlanePreTerminateHookCleanupAnnotation
+
+	deleting := func(name, reason string, created int64, hooked bool) *clusterv1.Machine {
+		m := remediationMachine(name, true, true)
+		m.CreationTimestamp = metav1.NewTime(time.Unix(created, 0))
+		if hooked {
+			m.Annotations = map[string]string{hook: ""}
+		}
+		conditions.Set(m, metav1.Condition{
+			Type: clusterv1.MachineDeletingCondition, Status: metav1.ConditionTrue, Reason: reason,
+		})
+		return m
+	}
+
+	for _, tt := range []struct {
+		name         string
+		oldest       *clusterv1.Machine
+		wantReleased bool
+	}{
+		{
+			name:         "a drained machine does not wait for an older one that drains",
+			oldest:       deleting("cp-0", clusterv1.MachineDeletingDrainingNodeReason, 1000, true),
+			wantReleased: true,
+		},
+		{
+			name:         "a drained machine does not wait for an older one held before its drain",
+			oldest:       deleting("cp-0", clusterv1.MachineDeletingWaitingForPreDrainHookReason, 1000, true),
+			wantReleased: true,
+		},
+		{
+			name:   "a drained machine waits until an older one that has left is gone",
+			oldest: deleting("cp-0", clusterv1.MachineDeletingWaitingForInfrastructureDeletionReason, 1000, false),
+		},
+		{
+			name:   "only one machine is let go per pass, the oldest first",
+			oldest: deleting("cp-0", clusterv1.MachineDeletingWaitingForPreTerminateHookReason, 1000, true),
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			drained := deleting("cp-1", clusterv1.MachineDeletingWaitingForPreTerminateHookReason, 2000, true)
+			kcp := &cpv1beta2.K0sControlPlane{Name: "kcp", Namespace: "default"}
+			c := &K0sController{Client: fake.NewClientBuilder().WithScheme(scheme).
+				WithObjects(tt.oldest, drained, kcp).WithStatusSubresource(tt.oldest, drained, kcp).Build()}
+
+			res, err := c.reconcileMachineDeletions(t.Context(), &controlplane{
+				cluster:         &clusterv1.Cluster{Name: "c", Namespace: "default"},
+				kcp:             kcp,
+				deletedMachines: collections.FromMachines(tt.oldest, drained),
+			})
+			require.NoError(t, err)
+			require.False(t, res.IsZero(), "nothing else may scale while a machine is being deleted")
+
+			got := &clusterv1.Machine{}
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(drained), got))
+			_, held := got.Annotations[hook]
+			require.Equal(t, tt.wantReleased, !held)
+		})
+	}
+}

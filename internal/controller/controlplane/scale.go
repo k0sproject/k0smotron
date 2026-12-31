@@ -538,19 +538,24 @@ func retrieveOldestMachineOutOfDate(scope *controlplane) (*clusterv1.Machine, *u
 func (c *K0sController) reconcileMachineDeletions(ctx context.Context, scope *controlplane) (ctrl.Result, error) {
 	var errs []error
 
-	deletedShorted := scope.deletedMachines.SortedByCreationTimestamp()
-	if len(deletedShorted) > 0 {
-		highestPriorityDeleted := deletedShorted[0]
-		if !isWaitingForPreTerminateHook(highestPriorityDeleted) {
-			// When machine is not waiting for pre-terminate hook yet it means that it is still draining or detaching volumes
-			// as part of the machine deletion process in the machine controller side.
-			return ctrl.Result{RequeueAfter: 10 * time.Second}, nil
-		}
-		err := c.deleteK0sNodeResources(ctx, scope, highestPriorityDeleted)
-		if err != nil {
-			return ctrl.Result{}, fmt.Errorf("error deleting k0s node resources for machine %s: %w", highestPriorityDeleted.Name, err)
+	for _, m := range scope.deletedMachines.SortedByCreationTimestamp() {
+		if isWaitingForPreTerminateHook(m) {
+			if err := c.deleteK0sNodeResources(ctx, scope, m); err != nil {
+				return ctrl.Result{}, fmt.Errorf("error deleting k0s node resources for machine %s: %w", m.Name, err)
+			}
+			break
 		}
 
+		if _, hooked := m.Annotations[cpv1beta2.K0ControlPlanePreTerminateHookCleanupAnnotation]; !hooked {
+			// The machine has left the control plane already, the next one waits until it is gone.
+			break
+		}
+
+		// The machine is still draining or detaching volumes in the machine controller side. That may last for good, even
+		// wait for a newer machine to go, so it must not hold back one that is drained.
+	}
+
+	if len(scope.deletedMachines) > 0 {
 		return ctrl.Result{RequeueAfter: 10 * time.Second}, nil
 	}
 
