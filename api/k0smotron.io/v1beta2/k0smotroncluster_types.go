@@ -318,6 +318,11 @@ type IngressSpec struct {
 	// Annotations defines extra annotations to be added to the ingress controller service.
 	//+kubebuilder:validation:Optional
 	Annotations map[string]string `json:"annotations,omitempty"`
+	// HAProxyImage defines the image of the HAProxy that runs on each worker node, as a full
+	// reference with a tag or digest. Its pull policy follows spec.k0sConfig.spec.images.default_pull_policy.
+	// Default: haproxy:2.8
+	//+kubebuilder:validation:Optional
+	HAProxyImage string `json:"haproxyImage,omitempty"`
 }
 
 var ingressCompatibleVersions = []*version.Version{

@@ -23,7 +23,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/yaml"
 
 	km "github.com/k0sproject/k0smotron/v2/api/k0smotron.io/v1beta2"
 )
@@ -160,12 +162,12 @@ func TestGetKonnectivityAgentImage(t *testing.T) {
 	})
 }
 
-func TestGetKonnectivityAgentPullPolicy(t *testing.T) {
+func TestGetDefaultPullPolicy(t *testing.T) {
 	scope := &kmcScope{}
 
 	t.Run("no k0sConfig returns IfNotPresent", func(t *testing.T) {
 		kmc := &km.Cluster{}
-		assert.Equal(t, "IfNotPresent", scope.getKonnectivityAgentPullPolicy(kmc))
+		assert.Equal(t, "IfNotPresent", scope.getDefaultPullPolicy(kmc))
 	})
 
 	t.Run("empty defaultPullPolicy returns IfNotPresent", func(t *testing.T) {
@@ -178,7 +180,7 @@ func TestGetKonnectivityAgentPullPolicy(t *testing.T) {
 				},
 			},
 		}
-		assert.Equal(t, "IfNotPresent", scope.getKonnectivityAgentPullPolicy(kmc))
+		assert.Equal(t, "IfNotPresent", scope.getDefaultPullPolicy(kmc))
 	})
 
 	t.Run("default_pull_policy Never is respected", func(t *testing.T) {
@@ -195,7 +197,7 @@ func TestGetKonnectivityAgentPullPolicy(t *testing.T) {
 				},
 			},
 		}
-		assert.Equal(t, "Never", scope.getKonnectivityAgentPullPolicy(kmc))
+		assert.Equal(t, "Never", scope.getDefaultPullPolicy(kmc))
 	})
 
 	t.Run("default_pull_policy Always is respected", func(t *testing.T) {
@@ -212,7 +214,7 @@ func TestGetKonnectivityAgentPullPolicy(t *testing.T) {
 				},
 			},
 		}
-		assert.Equal(t, "Always", scope.getKonnectivityAgentPullPolicy(kmc))
+		assert.Equal(t, "Always", scope.getDefaultPullPolicy(kmc))
 	})
 }
 
@@ -258,6 +260,59 @@ func TestKubernetesServiceIPFamilyFollowsServiceIP(t *testing.T) {
 			svc := cm.Data["3_kube-service.yaml"]
 			assert.Contains(t, svc, "clusterIP: "+tc.ip)
 			assert.Contains(t, svc, tc.want)
+		})
+	}
+}
+
+func TestHAProxyDaemonSetImage(t *testing.T) {
+	tests := []struct {
+		name       string
+		image      string
+		k0sConfig  *unstructured.Unstructured
+		wantImage  string
+		wantPolicy string
+	}{
+		{
+			name:       "default image and pull policy",
+			wantImage:  `image: "haproxy:2.8"`,
+			wantPolicy: `imagePullPolicy: "IfNotPresent"`,
+		},
+		{
+			name:       "image pinned by digest from a mirror",
+			image:      "registry.example.com:5000/mirror/haproxy:2.8.16@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+			wantImage:  `image: "registry.example.com:5000/mirror/haproxy:2.8.16@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"`,
+			wantPolicy: `imagePullPolicy: "IfNotPresent"`,
+		},
+		{
+			name:  "pull policy follows the k0s default_pull_policy",
+			image: "registry.example.com/haproxy:3.2",
+			k0sConfig: &unstructured.Unstructured{Object: map[string]any{
+				"spec": map[string]any{"images": map[string]any{"default_pull_policy": "Never"}},
+			}},
+			wantImage:  `image: "registry.example.com/haproxy:3.2"`,
+			wantPolicy: `imagePullPolicy: "Never"`,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			scope := &kmcScope{clusterSettings: clusterSettings{kubernetesServiceIP: "10.96.0.1"}}
+			kmc := &km.Cluster{Name: "kmc", Namespace: "default", Spec: km.ClusterSpec{
+				K0sConfig: tc.k0sConfig,
+				Ingress:   &km.IngressSpec{APIHost: "api.example.com", Port: 443, HAProxyImage: tc.image},
+			}}
+
+			cm, err := scope.generateIngressManifestsConfigMap(kmc)
+			require.NoError(t, err)
+
+			ds := cm.Data["2_haproxy-ds.yaml"]
+			assert.Contains(t, ds, tc.wantImage)
+			assert.Contains(t, ds, tc.wantPolicy)
+
+			var parsed appsv1.DaemonSet
+			require.NoError(t, yaml.UnmarshalStrict([]byte(ds), &parsed))
+			require.Len(t, parsed.Spec.Template.Spec.Containers, 1)
+			assert.Equal(t, getHAProxyImage(kmc), parsed.Spec.Template.Spec.Containers[0].Image)
 		})
 	}
 }

@@ -116,6 +116,7 @@ func (scope *kmcScope) reconcileIngress(ctx context.Context, kmc *km.Cluster) er
 const (
 	konnectivityDefaultImage   = "quay.io/k0sproject/apiserver-network-proxy-agent"
 	konnectivityDefaultVersion = "v0.33.0"
+	haproxyDefaultImage        = "haproxy:2.8"
 )
 
 // overrideImageRepository replicates k0s's overrideRepository logic from
@@ -173,7 +174,14 @@ func (scope *kmcScope) getKonnectivityAgentImage(kmc *km.Cluster) string {
 	return fmt.Sprintf("%s:%s", image, version)
 }
 
-func (scope *kmcScope) getKonnectivityAgentPullPolicy(kmc *km.Cluster) string {
+func getHAProxyImage(kmc *km.Cluster) string {
+	if kmc.Spec.Ingress.HAProxyImage != "" {
+		return kmc.Spec.Ingress.HAProxyImage
+	}
+	return haproxyDefaultImage
+}
+
+func (scope *kmcScope) getDefaultPullPolicy(kmc *km.Cluster) string {
 	if kmc.Spec.K0sConfig != nil {
 		if v, _, _ := unstructured.NestedString(kmc.Spec.K0sConfig.Object, "spec", "images", "default_pull_policy"); v != "" {
 			return v
@@ -221,7 +229,7 @@ data:
         mode tcp
         server kube_api %s ssl verify required ca-file /etc/haproxy/certs/ca.crt sni str(%s)
 `, net.JoinHostPort(kmc.Spec.Ingress.APIHost, strconv.FormatInt(kmc.Spec.Ingress.Port, 10)), kmc.Spec.Ingress.APIHost),
-			"2_haproxy-ds.yaml": `apiVersion: apps/v1
+			"2_haproxy-ds.yaml": fmt.Sprintf(`apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: k0smotron-haproxy
@@ -250,7 +258,8 @@ spec:
           effect: "NoSchedule"
       containers:
         - name: haproxy
-          image: haproxy:2.8
+          image: %q
+          imagePullPolicy: %q
           args:
             - -f
             - /usr/local/etc/haproxy/haproxy.cfg
@@ -272,7 +281,7 @@ spec:
           hostPath:
             path: /etc/haproxy/certs
             type: DirectoryOrCreate
-`,
+`, getHAProxyImage(kmc), scope.getDefaultPullPolicy(kmc)),
 			"3_kube-service.yaml": fmt.Sprintf(`apiVersion: v1
 kind: Service
 metadata:
@@ -410,7 +419,7 @@ spec:
             sources:
               - serviceAccountToken:
                   path: konnectivity-agent-token
-                  audience: system:konnectivity-server`, scope.getKonnectivityAgentImage(kmc), scope.getKonnectivityAgentPullPolicy(kmc), kmc.Spec.Ingress.KonnectivityHost, kmc.Spec.Ingress.Port),
+                  audience: system:konnectivity-server`, scope.getKonnectivityAgentImage(kmc), scope.getDefaultPullPolicy(kmc), kmc.Spec.Ingress.KonnectivityHost, kmc.Spec.Ingress.Port),
 		},
 	}
 
